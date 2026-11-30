@@ -1,0 +1,75 @@
+{
+  "goal": "Repos that install specflow get this repo's CLAUDE.md, with every engineering guideline from guidelines.md folded into it, so Claude there stays in analysis mode, still gives the full analysis, points to the next command and follows the same coding rules.",
+  "items": [
+    {
+      "status": "verified",
+      "text": "CLAUDE.md Code section holds every rule from guidelines.md, merged with the existing bullets and nothing repeated",
+      "files": [
+        "CLAUDE.md"
+      ],
+      "changes": [
+        "CLAUDE.md Code bullet 1: Human-friendly first: readable, explicit and maintainable; clear names, plain flow, explicit over clever.",
+        "CLAUDE.md Code bullet 2: Simplest solution that works, and only what was asked. Keep the existing no-bloat list, add \"no layers that hide simple logic\", keep \"Prefer editing to adding files\".",
+        "CLAUDE.md Code bullet 3 (new): Files under 500 lines, functions and components small; split out a cohesive unit when code gets hard to follow.",
+        "CLAUDE.md Code bullet 4: Small, focused diff; match existing patterns. Don't refactor, reformat or touch unrelated code; mention issues instead. Remove only dead code your change created.",
+        "CLAUDE.md Code bullet 5: State assumptions and show tradeoffs when there is more than one good option. Define the check first, verify, then stop once the goal is met.",
+        "CLAUDE.md Code last bullet (branch names, short replies): no change."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "specflow adds this repo's CLAUDE.md, not guidelines.md, as the block in the target CLAUDE.md, and guidelines.md is gone",
+      "files": [
+        "specflow",
+        "guidelines.md"
+      ],
+      "changes": [
+        "specflow header comment: say it adds CLAUDE.md to the end of the target CLAUDE.md.",
+        "specflow tar extract list: replace '*/guidelines.md' with '*/CLAUDE.md'.",
+        "specflow printf preview line: label it \"CLAUDE.md (workflow block)\".",
+        "specflow add_block call for CLAUDE.md: use the text of \"$src/CLAUDE.md\".",
+        "guidelines.md: delete the file."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "The installer tests expect the CLAUDE.md block and pass",
+      "files": [
+        "tests/workflow/test_specflow.py"
+      ],
+      "changes": [
+        "setUp: drop guidelines.md from the git ls-files list and remove the \"not committed yet\" fallback.",
+        "setUp: rename self.guidelines to self.block and read it from REPO / \"CLAUDE.md\".",
+        "test_fresh_project: compare the target CLAUDE.md with the markers around self.block.",
+        "test_fresh_project: keep the check that guidelines.md is not created in the target."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "The README says the block comes from this repo's CLAUDE.md",
+      "files": [
+        "README.md"
+      ],
+      "changes": [
+        "README.md \"specflow adds\" table, CLAUDE.md row: say the block is this repo's CLAUDE.md.",
+        "README.md last line: drop guidelines.md and say CLAUDE.md is the block added to the target CLAUDE.md."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "In other repos every analysis reply starts with \"Analysis only mode.\" and still gives the full analysis, ending with \"Run /plan.\", including when the user asks for a change in plain words",
+      "files": [
+        "CLAUDE.md"
+      ],
+      "changes": [
+        "CLAUDE.md Workflow, \"Default = analysis\" line: replace 'If asked to change something, say only \"Analysis only mode.\"' with 'Start every analysis reply with \"Analysis only mode.\", then give the full analysis, even if asked to change something'.",
+        "Keep \"(never explain hooks or blocks)\" right after it.",
+        "Keep the rest of that line (the Report list and \"Run /plan.\") as it is."
+      ],
+      "warnings": [
+        "/build can edit CLAUDE.md only while hooks stay off here (.claude/settings.local.json has disableAllHooks) The hooks treat CLAUDE.md as protected in every mode.",
+        "Changes reach other repos only after this is merged to main and specflow is run again there specflow downloads from GitHub main by default."
+      ]
+    }
+  ]
+}

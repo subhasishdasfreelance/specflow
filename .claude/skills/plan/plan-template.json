@@ -1,0 +1,35 @@
+{
+  "goal": "<One plain sentence: who needs what, and why.>",
+  "items": [
+    {
+      "status": "not started",
+      "text": "<one plain, testable outcome>",
+      "files": [
+        "<file>"
+      ],
+      "changes": [
+        "<file and function or field: what changes, e.g. \"db/schema.sql: add a sessions table with user_id and expires_at.\">",
+        "<next change, if any>"
+      ],
+      "warnings": [
+        "<only if there is a risk; otherwise leave the field out>"
+      ],
+      "out_of_scope": [
+        "<only if something is left out on purpose; otherwise leave the field out>"
+      ]
+    },
+    {
+      "status": "blocked",
+      "text": "<an outcome that can't be built until a question is answered>",
+      "files": [
+        "<file>"
+      ],
+      "changes": [
+        "<what changes once the question is answered>"
+      ],
+      "questions": [
+        "<only if something is unclear; otherwise leave the field out and the item is not started>"
+      ]
+    }
+  ]
+}

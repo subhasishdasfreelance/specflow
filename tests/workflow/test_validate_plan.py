@@ -1,3 +1,4 @@
+import json
 import subprocess
 import sys
 import tempfile
@@ -5,112 +6,154 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from helpers import OLD_PLAN, REPO, plan_text
+from helpers import OLD_PLAN, REPO, item, plan_text
 
 sys.path.insert(0, str(REPO / ".claude" / "scripts"))
 import validate_plan as vp  # noqa: E402
+
+SCRIPT = REPO / ".claude" / "scripts" / "validate_plan.py"
+
+
+def changed(text, **fields):
+    """plan_text with top-level fields replaced (None removes the field)."""
+    plan = json.loads(text)
+    for key, value in fields.items():
+        if value is None:
+            plan.pop(key, None)
+        else:
+            plan[key] = value
+    return json.dumps(plan)
+
+
+def run(*args, cwd=None):
+    return subprocess.run([sys.executable, SCRIPT, *args], capture_output=True, text=True,
+                          encoding="utf-8", cwd=cwd)
 
 
 class ValidatePlanTest(unittest.TestCase):
     def test_valid_plan(self):
         self.assertEqual(vp.validate(plan_text()), [])
 
-    def test_all_statuses_accepted(self):
-        for s in vp.STATUSES:
-            self.assertEqual(vp.validate(plan_text(s, done=True)), [], s)
+    def test_every_item_status_accepted(self):
+        for status in vp.ITEM_STATUSES:
+            self.assertEqual(vp.validate(plan_text(status)), [], status)
 
-    def test_invalid_plan_status(self):
-        self.assertIn("invalid plan status 'Done'", vp.validate(plan_text(status="Done")))
+    def test_unknown_item_status(self):
+        for status in ["Planned", "📝", "", None]:
+            text = plan_text(extra=[item(status, "Users log out")])
+            self.assertIn(f"unknown item status '{status}': 'Users log out'", vp.validate(text), status)
 
-    def test_needs_todos(self):
-        text = plan_text().split("Todo:")[0] + "Todo:\n❓ SSO too?\n  1. Or email only.\n"
-        self.assertIn("no 🔲 or ✅ item under 'Todo:'", vp.validate(text))
+    def test_invalid_json(self):
+        for text in ["", "not json", "[1, 2]", OLD_PLAN]:
+            self.assertEqual(vp.validate(text), ["not a valid JSON object"], text)
 
-    def test_old_mark_is_not_a_todo(self):
-        for mark in ["📝", "▢"]:
-            text = plan_text().split("Todo:")[0] + f"Todo:\n{mark} Users log in (src/login.py)\n  1. Add it.\n"
-            self.assertIn("no 🔲 or ✅ item under 'Todo:'", vp.validate(text), mark)
+    def test_missing_fields(self):
+        errors = vp.validate(changed(plan_text(), goal=None, items=None))
+        self.assertIn("missing 'goal'", errors)
+        self.assertIn("'items' must be a list of objects", errors)
+        self.assertIn("no items", vp.validate(changed(plan_text(), items=[])))
 
-    def test_missing_heading_and_status(self):
-        text = plan_text().replace("Goal:\n", "").replace("Status: Planned (unverified)\n", "")
-        errors = vp.validate(text)
-        self.assertIn("missing heading 'Goal:'", errors)
-        self.assertIn("missing 'Status:' line", errors)
+    def test_unknown_fields(self):
+        self.assertIn("unknown field 'status'", vp.validate(changed(plan_text(), status="Planned")))
+        old_item = {"type": "todo", **item("todo", "Users log out")}
+        self.assertIn("unknown item field 'type': 'Users log out'", vp.validate(plan_text(extra=[old_item])))
 
-    def test_each_item_needs_a_numbered_change(self):
-        for notes in ["🔲 Logout works (src/logout.py)\n", "❓ SSO too?\n  Not numbered.\n"]:
-            with self.subTest(notes):
-                self.assertTrue(any("no numbered change" in e for e in vp.validate(plan_text(notes=notes))))
+    def test_each_item_needs_files_and_changes(self):
+        for field in ["files", "changes"]:
+            for value in [[], [""]]:
+                text = plan_text(extra=[item("todo", "Users log out", **{field: value})])
+                self.assertIn(f"item has no {field}: 'Users log out'", vp.validate(text), (field, value))
 
-    def test_every_mark_accepted(self):
-        notes = "".join(f"{m} Item {i}\n  1. Detail.\n" for i, m in enumerate(["❓", "⚠️", "⚠", "⛔", "❌"]))
-        self.assertEqual(vp.validate(plan_text(notes=notes)), [])
-        self.assertEqual(vp.open_items(plan_text(notes=notes)), ["❓ Item 0", "⛔ Item 3"])
-        self.assertEqual(vp.open_items(plan_text()), [])
+    def test_notes(self):
+        notes = {"warnings": ["Slow on old phones."], "out_of_scope": ["SSO."]}
+        self.assertEqual(vp.validate(plan_text(extra=[item("todo", "Users log out", **notes)])), [])
+        bad = plan_text(extra=[item("todo", "Users log out", warnings="Slow.")])
+        self.assertIn("'warnings' must be a list of sentences: 'Users log out'", vp.validate(bad))
+
+    def test_item_with_questions_must_be_blocked(self):
+        question = {"questions": ["SSO too?"]}
+        self.assertEqual(vp.validate(plan_text(extra=[item("blocked", "Users log out", **question)])), [])
+        for status in ["not started", "todo"]:
+            text = plan_text(extra=[item(status, "Users log out", **question)])
+            self.assertIn("item with questions must be blocked: 'Users log out'", vp.validate(text))
 
     def test_backticks_rejected(self):
-        text = plan_text(notes="🔲 Add `logout` (src/logout.py)\n  1. Add it.\n")
+        text = plan_text(extra=[item("todo", "Add `logout`")])
         self.assertTrue(any("backticks" in e for e in vp.validate(text)))
 
-    def test_blank_lines_around_changes_allowed(self):
-        text = plan_text().replace("(src/login.py)\n", "(src/login.py)\n\n").replace("login.py.\n", "login.py.\n\n\n")
-        self.assertEqual(vp.validate(text), [])
+    def test_spacing_does_not_matter(self):
+        self.assertEqual(vp.validate(json.dumps(json.loads(plan_text()))), [])
 
     def test_template_is_valid(self):
-        template = (REPO / ".claude/skills/plan/plan-template.md").read_text()
+        template = (REPO / ".claude/skills/plan/plan-template.json").read_text(encoding="utf-8")
         self.assertEqual(vp.validate(template), [])
 
     def test_duplicate_items(self):
-        text = plan_text(notes="🔲 Session lasts 1 day (src/session.py)\n  1. Again.\n")
-        self.assertIn("duplicate items under 'Todo:' (items must not overlap)", vp.validate(text))
+        text = plan_text(extra=[item("todo", "Session lasts 1 day")])
+        self.assertIn("duplicate items (items must not overlap)", vp.validate(text))
 
-    def test_built_plan_needs_all_todos_done(self):
-        self.assertIn("plan is Built but a 🔲 todo remains", vp.validate(plan_text("Built")))
-        notes = "⚠️ Slow\n  1. Watch it.\n❌ SSO\n  1. Later.\n"
-        self.assertEqual(vp.validate(plan_text("Built", done=True, notes=notes)), [])
+    def test_item_statuses(self):
+        self.assertEqual(vp.item_statuses(plan_text("todo", extra=[item("blocked", "X")])), ["todo", "todo", "blocked"])
+        self.assertEqual(vp.item_statuses("not json"), [])
 
-    def test_ticket_files_skip_old_structure(self):
+    def test_ticket_files_and_markdown_plans(self):
         with tempfile.TemporaryDirectory() as d:
-            Path(d, "new.md").write_text(plan_text())
-            Path(d, "old.md").write_text(OLD_PLAN)
+            Path(d, "new.json").write_text(plan_text(), encoding="utf-8")
+            Path(d, "old.md").write_text(OLD_PLAN, encoding="utf-8")
+            Path(d, "notes.md").write_text("# Notes\nNo status here.\n", encoding="utf-8")
             with mock.patch.object(vp, "tickets_dir", return_value=Path(d)):
-                self.assertEqual([p.name for p in vp.ticket_files()], ["new.md"])
+                self.assertEqual([p.name for p in vp.ticket_files()], ["new.json"])
+                self.assertEqual([p.name for p in vp.markdown_plans()], ["old.md"])
 
     def test_cli_exit_codes(self):
-        script = REPO / ".claude" / "scripts" / "validate_plan.py"
         with tempfile.TemporaryDirectory() as d:
-            good, bad = Path(d, "good.md"), Path(d, "bad.md")
-            good.write_text(plan_text())
-            bad.write_text(plan_text(status="Approved"))
-            ok = subprocess.run([sys.executable, script, good], capture_output=True, text=True)
-            fail = subprocess.run([sys.executable, script, bad], capture_output=True, text=True)
-            missing = subprocess.run([sys.executable, script, Path(d, "nope.md")],
-                                     capture_output=True, text=True)
+            good, bad = Path(d, "good.json"), Path(d, "bad.json")
+            good.write_text(plan_text(), encoding="utf-8")
+            bad.write_text(plan_text(status="Approved"), encoding="utf-8")
+            ok, fail, missing = run(good), run(bad), run(Path(d, "nope.json"))
         self.assertEqual(ok.returncode, 0, ok.stdout)
         self.assertEqual(fail.returncode, 1)
-        self.assertIn("invalid plan status 'Approved'", fail.stdout)
+        self.assertIn("unknown item status 'Approved'", fail.stdout)
         self.assertEqual(missing.returncode, 1)
 
-    def test_verified_flag(self):
-        script = REPO / ".claude" / "scripts" / "validate_plan.py"
+    def test_markdown_plan_fails_the_run(self):
+        with tempfile.TemporaryDirectory() as d:
+            project = Path(d)
+            copy_script(project)
+            tickets = project / "tickets" / "feature"
+            tickets.mkdir(parents=True)
+            (tickets / "new.json").write_text(plan_text("verified"), encoding="utf-8")
+            (tickets / "notes.md").write_text("# Notes\n", encoding="utf-8")
+            script = project / ".claude" / "scripts" / "validate_plan.py"
+            ok = subprocess.run([sys.executable, script], capture_output=True, text=True, encoding="utf-8")
+            (tickets / "old.md").write_text(OLD_PLAN, encoding="utf-8")
+            fail = subprocess.run([sys.executable, script, "--finished"], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(ok.returncode, 0, ok.stdout)
+        self.assertEqual(fail.returncode, 1)
+        self.assertIn("Markdown plan: run python3 .claude/scripts/convert_plans.py", fail.stdout)
 
+    def test_finished_flag(self):
         def check(*plans):
             with tempfile.TemporaryDirectory() as d:
                 paths = []
                 for i, text in enumerate(plans):
-                    paths.append(Path(d, f"{i}.md"))
+                    paths.append(Path(d, f"{i}.json"))
                     paths[-1].write_text(text, encoding="utf-8")
-                return subprocess.run([sys.executable, script, "--verified", *paths],
-                                      capture_output=True, text=True, encoding="utf-8")
+                return run("--finished", *paths)
 
-        broken_skipped = "Status: Verified (Skipped)\nNo headings at all.\n"
-        ok = check(plan_text("Verified", done=True), broken_skipped)
+        ok = check(plan_text("verified"), plan_text("skipped"), plan_text("verified", extra=[item("skipped", "SSO")]))
         self.assertEqual(ok.returncode, 0, ok.stdout)
-        self.assertIn("SKIP", ok.stdout)
-        for status in ["Verified (not human-verified)", "Building", "Built"]:
-            fail = check(plan_text("Verified", done=True), plan_text(status, done=True))
+        for status in ["not started", "todo", "doing", "done", "verified (not human-verified)", "blocked"]:
+            fail = check(plan_text("verified"), plan_text("verified", extra=[item(status, "SSO")]))
             self.assertEqual(fail.returncode, 1, status)
-            self.assertIn(f"status is '{status}', must be 'Verified'", fail.stdout)
+            self.assertIn(f"item not finished: 'SSO' is {status}", fail.stdout)
+
+
+def copy_script(project):
+    """Copy validate_plan.py into project/.claude/scripts, so tickets_dir() points at project/tickets."""
+    scripts = project / ".claude" / "scripts"
+    scripts.mkdir(parents=True)
+    (scripts / "validate_plan.py").write_bytes(SCRIPT.read_bytes())
 
 
 if __name__ == "__main__":

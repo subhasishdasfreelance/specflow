@@ -2,9 +2,9 @@ import json
 import subprocess
 import unittest
 
-from helpers import OLD_PLAN, HookTest, plan_text
+from helpers import OLD_PLAN, HookTest, item, plan_text
 
-PLAN = "tickets/feature/login.md"
+PLAN = "tickets/feature/login.json"
 
 
 class PrecheckTest(HookTest):
@@ -32,39 +32,30 @@ class PrecheckTest(HookTest):
         self.switch("JIRA-123")
         self.assertIsNone(self.refused("plan"))
 
-    def test_build_needs_an_approved_plan(self):
+    def test_build_needs_a_todo_item(self):
         self.assertIn("no plan", self.refused("build"))
-        for status in ["Planned (unverified)", "Planned (revised, unverified)"]:
+        for status in ["not started", "blocked", "done", "verified", "skipped"]:
             self.put(PLAN, plan_text(status))
-            self.assertIn("note in brackets", self.refused("build"))
-        self.put(PLAN, plan_text("Built", done=True))
-        self.assertIn("must be 'Planned'", self.refused("build"))
-        for status in ["Planned", "Building"]:
-            self.put(PLAN, plan_text(status))
-            self.assertIsNone(self.refused("build"))
+            self.assertIn("no item is todo", self.refused("build"), status)
+        for status in ["todo", "doing"]:
+            self.put(PLAN, plan_text("blocked", extra=[item(status, "Users log out")]))
+            self.assertIsNone(self.refused("build"), status)
 
-    def test_build_refused_with_questions_or_blockers(self):
-        for item in ["❓ SSO too?\n  1. Or email only.\n", "⛔ No test key\n  1. Ask for one.\n"]:
-            self.put(PLAN, plan_text("Planned", notes=item))
-            self.assertIn("❓ / ⛔", self.refused("build"))
-
-    def test_build_allowed_with_warnings_and_out_of_scope(self):
-        for item in ["⚠️ Slow on old phones\n  1. Test on one.\n", "❌ SSO\n  1. Later ticket.\n"]:
-            self.put(PLAN, plan_text("Planned", notes=item))
-            self.assertIsNone(self.refused("build"))
-
-    def test_old_structure_ticket_counts_as_no_plan(self):
-        self.put(PLAN, OLD_PLAN)
+    def test_markdown_plan_must_be_converted(self):
+        self.put("tickets/feature/login.md", OLD_PLAN)
+        for command in ["plan", "build"]:
+            self.assertIn("the plan is Markdown", self.refused(command))
+        self.put("tickets/feature/login.md", "# Notes\nNo status here.\n")
+        self.assertIsNone(self.refused("plan"))
         self.assertIn("no plan", self.refused("build"))
 
-    def test_verify_plan_needs_built(self):
-        self.put(PLAN, plan_text("Building"))
-        self.assertIn("'Built'", self.refused("verify", "main"))
+    def test_verify_plan_needs_a_done_item(self):
+        self.put(PLAN, plan_text("doing"))
+        self.assertIn("no item is done", self.refused("verify", "main"))
         self.assertIsNone(self.refused("verify", "main Users can log in"))  # pasted requirement
         self.assertIsNone(self.refused("verify", "https://github.com/acme/app/pull/7"))
-        for status in ["Built", "Verified (not human-verified)", "Verified"]:
-            self.put(PLAN, plan_text(status, done=True))
-            self.assertIsNone(self.refused("verify", "main"))
+        self.put(PLAN, plan_text("verified", extra=[item("done", "Users log out")]))
+        self.assertIsNone(self.refused("verify", "main"))
 
     def test_refused_command_grants_no_mode(self):
         self.put(PLAN, plan_text())

@@ -12,23 +12,39 @@ REPO = Path(__file__).resolve().parents[2]
 SID = "test-session-1"
 
 
-def plan_text(status="Planned (unverified)", done=False, notes=""):
-    mark = "✅" if done else "🔲"
-    return f"""feature/login
-Status: {status}
+def item(status, text, files=("src/app.py",), changes=("Detail.",), **notes):
+    """One plan item; notes are questions, warnings or out_of_scope lists."""
+    return {"status": status, "text": text, "files": list(files), "changes": list(changes), **notes}
+
+
+def plan_text(status="not started", extra=()):
+    """A plan whose two items have the given status, plus any extra items."""
+    plan = {"goal": "Users log in to see their data.", "items": [
+        item(status, "Users log in with email and password", ["src/login.py"],
+             ["Add an email/password check in src/login.py."]),
+        item(status, "Session lasts 1 day", ["src/session.py"],
+             ["Store sessions with a 1-day expiry in src/session.py."]),
+        *extra]}
+    return json.dumps(plan, indent=2, ensure_ascii=False) + "\n"
+
+
+def head(status, text):
+    """The start of an item as it appears in plan_text, for Edit calls."""
+    return f'"status": "{status}",\n      "text": "{text}'
+
+
+# A plan in the Markdown format used before plans were JSON.
+OLD_PLAN = """feature/login
+Status: Planned
 
 Goal:
 Users log in to see their data.
 
 Todo:
-{mark} Users log in with email and password (src/login.py)
+📝 Users log in with email and password (src/login.py)
+
   1. Add an email/password check in src/login.py.
-{mark} Session lasts 1 day (src/session.py)
-  1. Store sessions with a 1-day expiry in src/session.py.
-{notes}"""
-
-
-OLD_PLAN = "# feature/login\n\n- Status: Planned\n\n## Goal\nOld.\n\n## Todo\n- [ ] Old todo\n  Old change.\n"
+"""
 
 
 class HookTest(unittest.TestCase):

@@ -22,6 +22,7 @@
     ".claude/hooks/*.py",
     ".claude/scripts/*.py",
     ".claude/skills/**/*.md",
+    ".claude/skills/**/*.json",
     ".claude/settings.json",
     ".github/workflows/specflow-plans.yml",
     "CLAUDE.md"

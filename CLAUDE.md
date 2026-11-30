@@ -8,9 +8,9 @@ Works for any stack (backend, frontend, mobile, etc.): use the project's own too
 
 **Commands** (user-only, one turn; a follow-up is analysis again): `/prd` · `/plan` · `/build` · `/verify <target>` · `/vibe` · `/resolve-conflict <target>` · `/history <topic>` (read-only).
 
-**Truth:** `docs/PRD.md` covers the product (no stories, no history). `tickets/<branch>.md` holds one plan per branch and is the source of truth for that work. Scope changes go only through re-running `/plan`.
+**Truth:** `docs/PRD.md` covers the product (no stories, no history). `tickets/<branch>.json` holds one plan per branch and is the source of truth for that work. Scope changes go only through re-running `/plan`.
 
-**Statuses:** `Planned (unverified) → Planned → Building → Built → Verified (not human-verified) → Verified`. A re-run of `/plan` sets `Planned (revised, unverified)`. Only the user deletes a note in brackets. Only `/plan` writes plan text: requirement or technical problems go in as ❓ / ⛔ items next to their todo, and only those stop `/build`. Validate with `python3 .claude/scripts/validate_plan.py`
+**Item statuses:** `not started → todo → doing → done → verified (not human-verified) → verified`, plus `skipped` and `blocked`. `/plan` writes new or changed items as `not started`. Only the user sets `todo` (approval), `verified` (sign-off) and `skipped` (won't build). `/build` builds `todo` items and skips the rest; `/verify` marks the `done` items it checked. The GitHub check passes only when every item is `verified` or `skipped`. Only `/plan` writes plan text: requirement or technical problems go in as questions on their item and make it `blocked`, and only `todo` items get built. Validate with `python3 .claude/scripts/validate_plan.py`
 
 ## Code
 - Human-friendly first: readable, explicit and maintainable; clear names, plain flow, explicit over clever.

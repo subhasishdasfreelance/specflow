@@ -3,9 +3,9 @@ import os
 import time
 import unittest
 
-from helpers import SID, HookTest, plan_text
+from helpers import SID, HookTest, head, item, plan_text
 
-PLAN = "tickets/feature/login.md"
+PLAN = "tickets/feature/login.json"
 
 
 class AnalysisModeTest(HookTest):
@@ -162,79 +162,101 @@ class PlanModeTest(HookTest):
         self.assertDenied(self.write(PLAN, plan_text()))
         self.assertDenied(self.write("src/a.py"))
 
-    def test_plan_writes_tickets_only(self):
+    def test_plan_writes_its_own_ticket_only(self):
         self.slash("plan", "feature/login")
         self.assertDenied(self.write("docs/PRD.md", "# PRD\n"))
         self.assertAllowed(self.write(PLAN, plan_text()))
+        for other in ["tickets/feature/other.json", "tickets/feature/login.md"]:
+            self.assertDenied(self.write(other, plan_text()))
         self.assertDenied(self.write("src/a.py"))
         self.assertDenied(self.bash("touch src/a.py"))
 
-    def test_new_plan_starts_unverified(self):
+    def test_plan_must_pass_the_check(self):
         self.slash("plan")
-        self.assertDenied(self.write(PLAN, plan_text("Planned")))
+        self.assertDenied(self.write(PLAN, "Status: Planned (unverified)\n"))  # Markdown is not a plan
+        no_files = plan_text(extra=[item("not started", "Users log out", files=[])])
+        self.assertIn("Plan check failed", self.write(PLAN, no_files))
+
+    def test_new_items_are_not_started_or_blocked(self):
+        self.slash("plan")
+        for status in ["todo", "doing", "done", "verified", "skipped"]:
+            self.assertDenied(self.write(PLAN, plan_text(status)))
         self.assertAllowed(self.write(PLAN, plan_text()))
+        self.assertAllowed(self.write(PLAN, plan_text("blocked")))
 
-    def test_revise_marks_revised(self):
-        self.put(PLAN, plan_text("Building", done=True))
+    def test_revise_keeps_untouched_statuses(self):
+        self.put(PLAN, plan_text("done"))
         self.slash("plan", "add SSO")
-        sso = "🔲 SSO (src/sso.py)\n  1. Add SSO.\n"
-        self.assertAllowed(self.write(PLAN, plan_text("Planned (revised, unverified)", done=True, notes=sso)))
-        self.assertDenied(self.write(PLAN, plan_text("Building", done=True, notes=sso)))
-        self.assertDenied(self.write(PLAN, plan_text("Planned", done=True, notes=sso)))
+        sso = [item("not started", "SSO", ["src/sso.py"], ["Add SSO."])]
+        self.assertAllowed(self.write(PLAN, plan_text("done", extra=sso)))
+        self.assertDenied(self.write(PLAN, plan_text("done", extra=[item("todo", "SSO", ["src/sso.py"])])))
+        self.assertAllowed(self.edit(PLAN, "Users log in to", "People log in to"))  # goal only
+        self.assertDenied(self.edit(PLAN, "Session lasts 1 day", "Session lasts 2 days"))  # changed, still done
+        self.assertAllowed(self.edit(PLAN, head("done", "Session lasts 1 day"), head("not started", "Session lasts 2 days")))
 
-    def test_plan_cannot_remove_note(self):
-        for note in ["Planned (unverified)", "Planned (revised, unverified)"]:
-            with self.subTest(note):
-                self.put(PLAN, plan_text(note))
-                self.slash("plan")
-                self.assertDenied(self.edit(PLAN, f"Status: {note}\n", "Status: Planned\n"))
+    def test_plan_cannot_approve_or_sign_off(self):
         self.put(PLAN, plan_text())
-        self.assertAllowed(self.edit(PLAN, "Users log in to", "People log in to"))
+        self.slash("plan")
+        for status in ["todo", "verified", "skipped"]:
+            self.assertDenied(self.edit(PLAN, head("not started", "Users log in"), head(status, "Users log in")))
+        self.assertAllowed(self.edit(PLAN, head("not started", "Users log in"), head("blocked", "Users log in")))
 
 
 class BuildModeTest(HookTest):
-    def test_unverified_plan_refused(self):
+    def test_nothing_approved_refused(self):
         self.put(PLAN, plan_text())
         self.slash("build")
-        self.assertDenied(self.edit(PLAN, "Status: Planned (unverified)\n", "Status: Building\n"))
+        self.assertDenied(self.edit(PLAN, head("not started", "Users log in"), head("doing", "Users log in")))
         self.assertDenied(self.write("src/login.py"))
         self.assertDenied(self.bash("npm install"))
 
-    def test_planned_plan_permits_build(self):
-        self.put(PLAN, plan_text("Planned"))
+    def test_todo_item_permits_build(self):
+        self.put(PLAN, plan_text("todo"))
         self.slash("build")
-        self.assertDenied(self.write("src/login.py"))  # not Building yet
-        self.assertAllowed(self.edit(PLAN, "Status: Planned\n", "Status: Building\n"))
-        self.put(PLAN, plan_text("Building"))
+        self.assertDenied(self.write("src/login.py"))  # no item is doing yet
+        self.assertAllowed(self.edit(PLAN, head("todo", "Users log in"), head("doing", "Users log in")))
+        self.put(PLAN, plan_text("doing"))
         self.assertAllowed(self.write("src/login.py"))
         self.assertAllowed(self.bash("mkdir -p src/auth && npm test"))
-        self.assertAllowed(self.edit(PLAN, "🔲 Users log in", "✅ Users log in"))
-        self.assertDenied(self.edit(PLAN, "🔲 Users log in", "✅ Users sign up"))
+        self.assertAllowed(self.edit(PLAN, head("doing", "Users log in"), head("done", "Users log in")))
+        self.assertDenied(self.edit(PLAN, head("doing", "Users log in"), head("done", "Users sign up")))
+        self.assertDenied(self.edit(PLAN, '"goal":', '"goal"'))  # breaks the JSON
+        self.assertAllowed(self.write(PLAN, json.dumps(json.loads(plan_text("doing")))))  # spacing only
+
+    def test_build_status_moves(self):
+        self.put(PLAN, plan_text("todo"))
+        self.slash("build")
+        allowed = [("todo", "doing"), ("doing", "done"), ("todo", "done")]
+        denied = [("not started", "todo"), ("blocked", "doing"), ("done", "verified"),
+                  ("doing", "todo"), ("done", "skipped"), ("todo", "verified (not human-verified)")]
+        for check, pairs in [(self.assertAllowed, allowed), (self.assertDenied, denied)]:
+            for old, new in pairs:
+                with self.subTest(f"{old} -> {new}"):
+                    self.put(PLAN, plan_text(old))
+                    check(self.edit(PLAN, head(old, "Users log in"), head(new, "Users log in")))
 
     def test_build_limits(self):
-        self.put(PLAN, plan_text("Building"))
+        self.put(PLAN, plan_text("doing"))
         self.slash("build")
         self.assertDenied(self.write("docs/PRD.md"))
         self.assertDenied(self.edit(PLAN, "Session lasts 1 day", "Session lasts 1 year"))
-        self.assertDenied(self.edit(PLAN, "Status: Building\n", "Status: Verified\n"))
         for cmd in ["git commit -m x", "git push", "git reset --hard", "git stash",
                     "git checkout main", "git checkout -b x", "git switch -c x", "git merge main", "git rebase main", "git clean -fd",
                     "gh pr create", "sudo rm x"]:
             self.assertDenied(self.bash(cmd))
 
     def test_build_cannot_add_or_remove_items(self):
-        self.put(PLAN, plan_text("Building"))
+        self.put(PLAN, plan_text("doing"))
         self.slash("build")
-        blocked = plan_text("Building", notes="⛔ No test key\n  1. Ask for one.\n")
+        blocked = plan_text("doing", extra=[item("blocked", "No test key", questions=["Which key?"])])
         self.assertDenied(self.write(PLAN, blocked))
         self.put(PLAN, blocked)
-        self.assertDenied(self.write(PLAN, plan_text("Building")))
-        self.assertDenied(self.edit(PLAN, "⛔ No test key", "🔲 No test key"))
+        self.assertDenied(self.write(PLAN, plan_text("doing")))
 
 
 class VerifyModeTest(HookTest):
     def test_verify_is_read_only(self):
-        self.put(PLAN, plan_text("Built", done=True))
+        self.put(PLAN, plan_text("done"))
         self.slash("verify", "main")
         self.assertDenied(self.write("src/login.py"))
         self.assertDenied(self.write("docs/PRD.md"))
@@ -248,24 +270,23 @@ class VerifyModeTest(HookTest):
 
     def test_verify_sets_claude_verified_only(self):
         self.slash("verify", "main")
-        allowed = [("Built", "Verified (not human-verified)"),
-                   ("Verified (not human-verified)", "Verified (not human-verified)")]
-        denied = [("Built", "Verified"), ("Verified (not human-verified)", "Verified"),
-                  ("Building", "Verified (not human-verified)"), ("Built", "Verified (Skipped)")]
+        allowed = [("done", "verified (not human-verified)")]
+        denied = [("done", "verified"), ("verified (not human-verified)", "verified"), ("done", "skipped"),
+                  ("todo", "verified (not human-verified)"), ("doing", "done"), ("not started", "todo")]
         for check, pairs in [(self.assertAllowed, allowed), (self.assertDenied, denied)]:
             for old, new in pairs:
                 with self.subTest(f"{old} -> {new}"):
-                    self.put(PLAN, plan_text(old, done=True))
-                    check(self.edit(PLAN, f"Status: {old}\n", f"Status: {new}\n"))
+                    self.put(PLAN, plan_text(old))
+                    check(self.edit(PLAN, head(old, "Users log in"), head(new, "Users log in")))
 
     def test_verify_cannot_change_item_text(self):
-        self.put(PLAN, plan_text("Built", done=True))
+        self.put(PLAN, plan_text("done"))
         self.slash("verify", "main")
-        self.assertDenied(self.write(PLAN, plan_text("Built", done=True, notes="⛔ Tests fail\n  1. Fix them.\n")))
-        self.assertDenied(self.edit(PLAN, "✅ Users log in", "🔲 Users log in with SSO"))
+        self.assertDenied(self.write(PLAN, plan_text("done", extra=[item("blocked", "Tests fail", questions=["Why?"])])))
+        self.assertDenied(self.edit(PLAN, head("done", "Users log in"), head("done", "Users log in with SSO")))
 
     def test_verify_cannot_commit_push_or_open_pr(self):
-        self.put(PLAN, plan_text("Built", done=True))
+        self.put(PLAN, plan_text("done"))
         self.slash("verify", "main")
         self.assertAllowed(self.bash("git remote get-url origin"))
         self.assertAllowed(self.bash("python3 .claude/scripts/pr_link.py main"))
@@ -280,7 +301,7 @@ class VibeModeTest(HookTest):
         self.assertAllowed(self.write("src/widget.py"))
         self.assertAllowed(self.bash("npm install left-pad && touch src/x"))
         self.assertDenied(self.write("docs/PRD.md"))
-        self.assertDenied(self.edit(PLAN, "Status: Planned (unverified)\n", "Status: Built\n"))
+        self.assertDenied(self.edit(PLAN, head("not started", "Users log in"), head("done", "Users log in")))
         self.assertDenied(self.bash("git commit -m x"))
 
 
@@ -310,7 +331,7 @@ class ResolveModeTest(HookTest):
             self.assertDenied(self.bash(cmd))
 
     def test_merge_not_allowed_elsewhere(self):
-        self.put(PLAN, plan_text("Building"))
+        self.put(PLAN, plan_text("doing"))
         for mode in ["build", "vibe", "verify"]:
             self.slash(mode, "main")
             self.assertDenied(self.bash("git pull origin main"))

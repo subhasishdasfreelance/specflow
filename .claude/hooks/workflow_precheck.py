@@ -29,10 +29,16 @@ def branch_pattern():
 
 
 def ticket_text(branch):
-    """The branch's ticket, or None if it is missing or in the old structure."""
-    path = vp.tickets_dir() / f"{branch}.md"
+    """The branch's ticket, or None if it is missing or not valid JSON."""
+    path = vp.tickets_dir() / f"{branch}.json"
     text = path.read_text(encoding="utf-8") if path.is_file() else ""
-    return text if vp.is_new_structure(text) else None
+    return text if vp.parse(text) is not None else None
+
+
+def markdown_plan(branch):
+    """True when the branch's plan is still Markdown (not yet converted to JSON)."""
+    md = vp.tickets_dir() / f"{branch}.md"
+    return md in vp.markdown_plans() and not md.with_suffix(".json").exists()
 
 
 def precheck(command, args):
@@ -42,21 +48,20 @@ def precheck(command, args):
         if branch in DEFAULT_BRANCHES or not re.fullmatch(pattern, branch):
             return (f"/plan: branch '{branch}' doesn't match {pattern}. "
                     "Switch to a branch like feature/<ticket-id> (format: branch-pattern in plan/SKILL.md).")
+    if command in ("plan", "build") and markdown_plan(branch):
+        return f"/{command}: the plan is Markdown. Run python3 .claude/scripts/convert_plans.py first."
+    if command == "plan":
         return None
     text = ticket_text(branch)
+    statuses = vp.item_statuses(text) if text is not None else []
     if command == "build":
         if text is None:
             return f"/build: no plan for '{branch}'. Run /plan first."
-        status = vp.plan_status(text)
-        if status not in ("Planned", "Building"):
-            if status and "(" in status:
-                return "/build: plan not approved yet. Delete the note in brackets from Status."
-            return f"/build: plan is '{status}'; it must be 'Planned'."
-        if vp.open_items(text):
-            return "/build: answer the ❓ / ⛔ items in the plan, then run /plan."
+        if vp.TODO not in statuses and vp.DOING not in statuses:
+            return "/build: no item is todo. Set the items you approve from not started to todo."
     if command == "verify":
         words = args.split()
         plan_mode = len(words) == 1 and "://" not in words[0] and text is not None
-        if plan_mode and vp.plan_status(text) not in vp.DONE:
-            return f"/verify: plan is '{vp.plan_status(text)}'; run /build until it is 'Built'."
+        if plan_mode and vp.DONE not in statuses:
+            return "/verify: no item is done. Run /build first."
     return None

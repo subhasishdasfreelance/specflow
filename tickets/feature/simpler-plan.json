@@ -1,0 +1,101 @@
+{
+  "goal": "People can read and edit plans in any plain text editor: each plan keeps its .md file but uses a simple structure with emoji marks and short technical changes, only /plan writes plan text, and questions and blockers sit next to the todos they belong to.",
+  "items": [
+    {
+      "status": "verified",
+      "text": "New plans use the new structure in tickets/<branch>.md",
+      "files": [
+        ".claude/skills/plan/plan-template.md"
+      ],
+      "changes": [
+        "plan-template.md line 1: the branch name; line 2: \"Status: <value>\" with no leading dash.",
+        "plan-template.md: plain \"Goal:\" and \"Todo:\" headings replace \"## Goal\" / \"## Todo\"; no ---, **, checkboxes or backticks.",
+        "plan-template.md: each item is one line starting with a mark: 🔲 todo, ✅ done, ❓ question, ⚠️ warning, ⛔ blocked, ❌ out of scope.",
+        "plan-template.md: each item has indented changes numbered 1., 2., 3.",
+        "The \"## Questions\" and \"## Blockers\" sections are gone; ❓ and ⛔ items replace them."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "The validator checks the new structure and reports open ❓ and ⛔ items",
+      "files": [
+        ".claude/scripts/validate_plan.py"
+      ],
+      "changes": [
+        "parse() returns status, sections and items; each item is [mark, text, has_change].",
+        "validate() errors on: missing Status, Goal or Todo; invalid status; no 🔲 or ✅ item; duplicate items; an item with no numbered change; backticks in item text.",
+        "validate() errors when the status is Built or Verified but a 🔲 remains.",
+        "New open_items(text) returns the ❓ and ⛔ items; the hooks use it.",
+        "New is_new_structure(text) is true when a line starts with \"Status:\".",
+        "ticket_files() returns only tickets where is_new_structure() is true, so old tickets are skipped."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "Hooks refuse /build while any ❓ or ⛔ remains, and let /build and /verify change only statuses",
+      "files": [
+        ".claude/hooks/workflow_precheck.py",
+        ".claude/hooks/workflow_policy.py",
+        ".claude/scripts/pr_link.py"
+      ],
+      "changes": [
+        "workflow_precheck.py ticket_text() returns None for an old-structure ticket, so /build says \"no plan\".",
+        "workflow_precheck.py precheck() refuses /build when open_items() is not empty.",
+        "workflow_policy.py: FREE_LINE matches \"Status:\"; normalize() turns a leading ✅ back into 🔲 before comparing, so 🔲 to ✅ is the only allowed mark change.",
+        "workflow_policy.py: split_blockers() is removed; plan_decision() denies /build and /verify any text change.",
+        "pr_link.py goal() reads the lines under \"Goal:\" and returns \"\" for an old-structure ticket."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "The skills and docs describe the new structure and who writes what",
+      "files": [
+        ".claude/skills/plan/SKILL.md",
+        ".claude/skills/build/SKILL.md",
+        ".claude/skills/verify/SKILL.md",
+        ".claude/skills/history/SKILL.md",
+        "CLAUDE.md",
+        "README.md"
+      ],
+      "changes": [
+        "plan/SKILL.md: writes the new structure, rewrites an old-structure ticket, turns answered ❓ and ⛔ into 🔲, keeps ⚠️ and ❌; only /plan writes item text.",
+        "build/SKILL.md: changes 🔲 to ✅; when stuck it leaves the plan as is, explains in chat and says \"Run /plan\".",
+        "verify/SKILL.md: may edit only the Status line; on failure it leaves the plan as is and says \"Run /plan\".",
+        "history/SKILL.md: skips tickets with no \"Status:\" line.",
+        "CLAUDE.md and README.md: ❓ and ⛔ items replace the old sections; only ❓ and ⛔ stop /build."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "The tests cover the new structure",
+      "files": [
+        "tests/workflow/test_validate_plan.py",
+        "tests/workflow/test_hooks.py",
+        "tests/workflow/test_precheck.py",
+        "tests/workflow/test_pr_link.py",
+        "tests/workflow/helpers.py"
+      ],
+      "changes": [
+        "helpers.py: plan_text() builds a new-structure plan; new OLD_PLAN holds an old-structure sample.",
+        "test_validate_plan.py: each mark, numbered changes, backticks rejected, the template is valid, old tickets skipped.",
+        "test_precheck.py: /build refused on ❓ and ⛔, allowed with ⚠️ and ❌, old ticket counts as no plan.",
+        "test_hooks.py: /build and /verify cannot add, remove or reword items.",
+        "test_pr_link.py: goal() returns \"\" for OLD_PLAN."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "Every plan puts one blank line between an item and its changes and two blank lines between items, and the changes are short but technical",
+      "files": [
+        ".claude/skills/plan/plan-template.md",
+        ".claude/skills/plan/SKILL.md",
+        "tests/workflow/test_validate_plan.py"
+      ],
+      "changes": [
+        "plan-template.md: add one blank line after each item line, before its \"1.\" change, and two blank lines after an item's last change, before the next item.",
+        "plan/SKILL.md step 4: each change names the file, the function or field, and what changes, in a few words a junior developer understands, so the developer always knows which code will change.",
+        "test_validate_plan.py: a plan with these blank lines is valid (parse() already skips blank lines)."
+      ]
+    }
+  ]
+}

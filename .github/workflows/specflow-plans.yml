@@ -7,4 +7,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: python3 .claude/scripts/validate_plan.py --verified
+      - run: python3 .claude/scripts/validate_plan.py --finished

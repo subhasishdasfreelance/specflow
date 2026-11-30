@@ -1,13 +1,18 @@
 """The specflow installer (bin/specflow.js), run from the packed npm package."""
+import json
 import os
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
 from pathlib import Path
 
-from helpers import REPO
+from helpers import OLD_PLAN, REPO
+
+sys.path.insert(0, str(REPO / ".claude" / "scripts"))
+import validate_plan  # noqa: E402
 
 
 class SpecflowTest(unittest.TestCase):
@@ -66,6 +71,7 @@ class SpecflowTest(unittest.TestCase):
         self.assertEqual(self.read("README-specflow.md"), (REPO / "README.md").read_text(encoding="utf-8"))
         self.assertFalse((self.project / "README.md").exists())
         self.assertTrue((self.project / ".claude/hooks/workflow_policy.py").is_file())
+        self.assertTrue((self.project / ".claude/skills/plan/plan-template.json").is_file())
         self.assertTrue((self.project / ".github/workflows/specflow-plans.yml").is_file())
         copied = list(self.snapshot())
         self.assertFalse([p for p in copied if "__pycache__" in p or "runtime" in p or "local" in p])
@@ -136,10 +142,14 @@ class SpecflowTest(unittest.TestCase):
         self.uninstall()
         self.assertEqual(self.read(".gitignore"), "node_modules/\n")
 
-    def test_old_plans_get_new_mark(self):
-        self.write("tickets/feature/old.md", "📝 Users log in (src/login.py)\n  1. Keep the 📝 here.\n")
-        self.assertIn("update     tickets/feature/old.md (📝 to 🔲)", self.install())
-        self.assertEqual(self.read("tickets/feature/old.md"), "🔲 Users log in (src/login.py)\n  1. Keep the 📝 here.\n")
+    def test_old_plans_converted(self):
+        self.write("tickets/feature/old.md", OLD_PLAN + "\n\n✅ Session lasts 1 day (src/session.py)\n\n  1. Keep the 📝 here.\n")
+        self.assertIn("convert    tickets/feature/old.md to tickets/feature/old.json", self.install())
+        self.assertFalse((self.project / "tickets/feature/old.md").exists())
+        plan = json.loads(self.read("tickets/feature/old.json"))
+        self.assertEqual(validate_plan.validate(self.read("tickets/feature/old.json")), [])
+        self.assertEqual([i["status"] for i in plan["items"]], ["not started", "done"])
+        self.assertEqual(plan["items"][1]["changes"], ["Keep the 📝 here."])
 
     def test_existing_workflows_untouched(self):
         self.write(".github/workflows/ci.yml", "name: ci\non: push\n")

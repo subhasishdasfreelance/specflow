@@ -1,0 +1,297 @@
+{
+  "goal": "Plans are JSON files whose items each carry their own status and notes, so you approve item by item, /build builds only the items you set to todo, /verify marks what it checked and you give the final sign-off, with the hooks, plan check, CI, PR link and npm package all following these rules; the README also explains which version each release command gives.",
+  "items": [
+    {
+      "status": "verified",
+      "text": "A plan is a JSON file with a status, a goal and a list of items, and the plan check reads it",
+      "files": [
+        ".claude/scripts/validate_plan.py",
+        ".claude/skills/plan/plan-template.json",
+        "tests/workflow/helpers.py",
+        "tests/workflow/test_validate_plan.py"
+      ],
+      "changes": [
+        "Format: tickets/<branch>.json holds an object with \"status\", \"goal\" and \"items\". No branch field: the file path names the branch.",
+        "Each item has \"type\" (todo, done, question, warning, blocked or out-of-scope), \"text\" and \"changes\" (a list of plain sentences, without numbers). Todo and done items also have \"files\" (a list of paths).",
+        "Plans are written with 2-space indent, UTF-8 (emoji kept as is) and a final newline, so git diffs stay readable.",
+        "validate_plan.py parse(text): read it with json.loads; return None when it is not valid JSON or not an object. Remove STATUS_RE, SECTION_RE, ITEM_RE, CHANGE_RE and is_new_structure.",
+        "validate_plan.py validate(text): the same rules as today, in JSON terms: valid JSON, a known status, a non-empty goal, at least one todo or done item, a known type for every item, no two items with the same text, at least one change per item, at least one file per todo and done item, no backticks in text, and no todo left when the status is Built or verified.",
+        "validate_plan.py: plan_status and open_items (the question and blocked items) still take the file text. ticket_files lists tickets/**/*.json; .md files are ignored. Update the docstring.",
+        "Replace plan-template.md with plan-template.json: one todo and one question item, with the same placeholder texts as today.",
+        "helpers.py builds JSON plans. test_validate_plan.py: the current tests in JSON form, plus invalid JSON fails and a todo without files fails; test_ticket_files_skip_old_structure becomes \".md files are ignored\"."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "The hooks keep today's rules for JSON plans: only /plan writes plan text, and /build and /verify only change the status and todo to done",
+      "files": [
+        ".claude/hooks/workflow_policy.py",
+        ".claude/hooks/workflow_precheck.py",
+        "tests/workflow/test_hooks.py",
+        "tests/workflow/test_precheck.py"
+      ],
+      "changes": [
+        "workflow_policy.py normalize(text): parse the JSON, drop \"status\" and turn every done item into todo, then compare old and new as data, so spacing alone never counts as a change. Remove FREE_LINE.",
+        "workflow_policy.py plan_decision: refuse a write whose result is not valid JSON with \"Plans must be valid JSON.\"; the other refusal now says \"/<mode> may only change the status and todo to done.\"",
+        "workflow_precheck.py ticket_text: read tickets/<branch>.json; None when it is missing or not valid JSON. The open items message becomes \"/build: answer the question and blocked items in the plan, then run /plan.\"",
+        "test_hooks.py and test_precheck.py: plan fixtures in JSON; test_old_structure_ticket_counts_as_no_plan becomes \"a .md ticket counts as no plan\"."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "The PR link still uses the plan's goal as its body",
+      "files": [
+        ".claude/scripts/pr_link.py",
+        "tests/workflow/test_pr_link.py"
+      ],
+      "changes": [
+        "pr_link.py goal(ticket_text): the \"goal\" field, or \"\" when the text is not valid JSON; import parse from validate_plan instead of SECTION_RE and is_new_structure.",
+        "pr_link.py main: read tickets/<branch>.json.",
+        "test_pr_link.py test_goal: uses a JSON plan."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "The skills, CLAUDE.md and README describe JSON plans",
+      "files": [
+        ".claude/skills/plan/SKILL.md",
+        ".claude/skills/build/SKILL.md",
+        ".claude/skills/verify/SKILL.md",
+        ".claude/skills/history/SKILL.md",
+        "CLAUDE.md",
+        "README.md"
+      ],
+      "changes": [
+        "plan/SKILL.md: write only tickets/<branch>.json, from plan-template.json. Drop the old-structure sentence. Steps 2 to 4 talk about item types and the text, files and changes fields instead of marks, lines and indents.",
+        "build/SKILL.md: tickets/<current-branch>.json; work through the todo items and change each one's type to done when it is finished.",
+        "verify/SKILL.md: tickets/<current-branch>.json. history/SKILL.md: read the .json tickets (goal, status, blocked items) and drop the old-structure sentence.",
+        "CLAUDE.md: tickets/<branch>.json in Truth; question and blocked items in Statuses.",
+        "README.md: the /plan and /build rows, the list of item types, \"feature/x → tickets/feature/x.json\", \".md tickets are ignored; npx specflow converts plans that have a Status line\", and \"tickets/ holds JSON\" in Uninstall."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "npx specflow turns Markdown plans into JSON plans, old 📝 todos included",
+      "files": [
+        ".claude/scripts/convert_plans.py",
+        "bin/specflow.js",
+        "tests/workflow/test_convert_plans.py",
+        "tests/workflow/test_specflow.py"
+      ],
+      "changes": [
+        "New .claude/scripts/convert_plans.py: for each tickets/**/*.md with a line starting with \"Status:\", read the status, the Goal lines and the items; 🔲 and 📝 become todo, ✅ done, ❓ question, ⚠️ warning, ⛔ blocked, ❌ out-of-scope.",
+        "convert_plans.py: a trailing \"(a, b)\" on a todo or done line becomes its files; each numbered line below an item becomes one change, without its number.",
+        "convert_plans.py: write tickets/<same name>.json, delete the .md and print both paths. A .md ticket without a Status line is left alone.",
+        "bin/specflow.js oldPlans: list the .md tickets that have a line starting with \"Status:\"; the preview shows \"convert tickets/x.md to tickets/x.json\".",
+        "bin/specflow.js install: after copying .claude, run python3 .claude/scripts/convert_plans.py. Remove OLD_MARK, NEW_MARK and the 📝 to 🔲 code, and update the header comment.",
+        "New test_convert_plans.py: a todo line with files, an item without files, a goal over two lines, an old 📝 todo, and a ticket without a Status line that stays as it is.",
+        "test_specflow.py: test_old_plans_get_new_mark becomes test_old_plans_converted: an .md plan with 📝 and ✅ becomes a .json that validate_plan.py accepts, and the .md is gone."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "Every plan in this repo is JSON, the old-structure ticket included",
+      "files": [
+        "tickets/feature/*.json"
+      ],
+      "changes": [
+        "Run python3 .claude/scripts/convert_plans.py: npx-script, simpler-plan, updated-instructions and release-plan-final-format become .json, and their .md files are deleted.",
+        "tickets/feature/specflow-append-guidelines.md has no Status line, so the script skips it: write tickets/feature/specflow-append-guidelines.json by hand and delete the .md.",
+        "In that file: status Verified, its Goal as goal, and each of its 9 ticked todos as a done item with the same files; its sub-bullets become the changes, in plain words without backticks.",
+        "Do this todo last, because it moves this plan to tickets/feature/release-plan-final-format.json; /build then updates the status there.",
+        "Check: no .md file is left in tickets/, python3 .claude/scripts/validate_plan.py passes and python3 -m unittest discover -s tests/workflow -t tests/workflow passes."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "The README Releasing section explains when the release script runs, what each command does and which version it gives",
+      "files": [
+        "README.md"
+      ],
+      "changes": [
+        "README.md Releasing section: replace the current one-paragraph text with the parts below.",
+        "Before you start: be on main with nothing uncommitted, untracked files included; the message is required and goes in quotes.",
+        "Commands: bun run release:patch, release:minor, release:major, release:alpha or release:beta, each followed by \"message\"; with npm: npm run release:patch -- \"message\".",
+        "What happens: the script bumps the version in package.json, commits with your message, creates the annotated tag v<version> with the same message, and pushes both to origin main.",
+        "Then publish.yml puts it on npm: versions with -alpha. go under the npm tag alpha, -beta. under beta, all others under latest, so npx specflow keeps getting the latest stable version.",
+        "How versions move, from scripts/release.js nextVersion: alpha or beta on a stable version starts at the next minor with .0 (0.1.0 gives 0.2.0-alpha.0, 1.1.4 gives 1.2.0-beta.0); the same kind again only raises the last number; beta on an alpha keeps the version and starts at beta.0; alpha on a beta is refused; minor or patch on a prerelease drops the -alpha.n or -beta.n part.",
+        "A table of one full cycle from 0.1.0: alpha 0.2.0-alpha.0, alpha 0.2.0-alpha.1, beta 0.2.0-beta.0, beta 0.2.0-beta.1, minor 0.2.0, then patch 0.2.1.",
+        "One line on the limits: the script can't make a prerelease of the next major (1.0.0-beta.0) or of a patch (1.2.3-beta.1), and can't jump to a chosen version.",
+        "Keep the line: try a prerelease with npx specflow@alpha or npx specflow@beta.",
+        "One line: versions are semver, so a beta is written 1.2.0-beta.1, not 1.2.0.beta.1."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "The hooks accept a plan write only when the result passes the plan check and the file is tickets/<current-branch>.json",
+      "files": [
+        ".claude/hooks/workflow_policy.py",
+        "tests/workflow/test_hooks.py"
+      ],
+      "changes": [
+        "workflow_policy.py plan_decision: after the valid JSON check, run vp.validate on the new text; on errors refuse with \"Plan check failed: <first error>\". This holds for /plan, /build and /verify.",
+        "workflow_policy.py plan_decision: refuse any path other than tickets/<current branch>.json with \"Plans live only in tickets/<branch>.json.\"; get the branch with current_branch from workflow_precheck.py.",
+        "/resolve-conflict keeps its own rule (files with conflict markers), so merging plans from other branches still works.",
+        "test_hooks.py: /plan can't write an invalid plan (a todo without files) or tickets/feature/other.json or tickets/feature/login.md; /build can't set Built while a todo is left."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "/plan and /build stop with a clear message when the branch's plan is still Markdown",
+      "files": [
+        ".claude/hooks/workflow_precheck.py",
+        "tests/workflow/test_precheck.py"
+      ],
+      "changes": [
+        "workflow_precheck.py precheck: when tickets/<branch>.md has a line starting with Status: and tickets/<branch>.json does not exist, refuse /plan and /build with \"The plan is Markdown. Run python3 .claude/scripts/convert_plans.py first.\"",
+        "test_precheck.py: a Markdown plan at tickets/feature/login.md refuses /plan and /build with that message; a .md file without a Status line changes nothing."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "The plan check, and so the GitHub check, fails while any Markdown plan is left in tickets/",
+      "files": [
+        ".claude/scripts/validate_plan.py",
+        ".claude/scripts/convert_plans.py",
+        "tests/workflow/test_validate_plan.py",
+        "README.md"
+      ],
+      "changes": [
+        "validate_plan.py: new markdown_plans() lists tickets/**/*.md files that have a line starting with Status:.",
+        "validate_plan.py main: with no file names given, print \"FAIL <path>\" and \"  - Markdown plan: run python3 .claude/scripts/convert_plans.py\" for each of them and exit 1. This also covers the GitHub check in .github/workflows/specflow-plans.yml.",
+        "convert_plans.py main: use vp.markdown_plans() instead of its own has_status check.",
+        "test_validate_plan.py: a Markdown plan in tickets/ makes the run fail; a .md file without a Status line does not.",
+        "README.md: replace \".md tickets are ignored\" with \"a Markdown plan fails the plan check and blocks /plan and /build until you convert it; other .md files in tickets/ are ignored\"."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "The npm package ships the JSON plan template",
+      "files": [
+        "package.json",
+        "tests/workflow/test_specflow.py"
+      ],
+      "changes": [
+        "package.json files: add \".claude/skills/**/*.json\" next to \".claude/skills/**/*.md\".",
+        "test_specflow.py test_fresh_project: check .claude/skills/plan/plan-template.json is installed."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "A plan has a goal and items; each item has a status (not started, todo, doing, done, verified (not human-verified), verified, skipped or blocked) and its own questions, warnings and out-of-scope notes",
+      "files": [
+        ".claude/scripts/validate_plan.py",
+        ".claude/skills/plan/plan-template.json",
+        "tests/workflow/helpers.py",
+        "tests/workflow/test_validate_plan.py"
+      ],
+      "changes": [
+        "Plan shape: \"goal\" and \"items\" only; there is no plan status any more.",
+        "Item shape: \"status\", \"text\", \"files\", \"changes\", and the optional lists \"questions\", \"warnings\" and \"out_of_scope\", each a list of plain sentences. Every item lists files.",
+        "Notes about the whole plan go on the item they are closest to.",
+        "validate_plan.py: ITEM_STATUSES = not started, todo, doing, done, verified (not human-verified), verified, skipped, blocked. Remove STATUSES, DONE, UNVERIFIED, REVISED, TYPES, OPEN_TYPES, open_items and plan_status; CLAUDE_VERIFIED, VERIFIED and SKIPPED now name item statuses.",
+        "validate_plan.py item_errors: a known status, note lists made of plain sentences, and an item with questions must be blocked.",
+        "plan-template.json: one not started item with an example warning and out-of-scope note, and one blocked item with an example question.",
+        "helpers.py item() and plan_text use the item status; test_validate_plan.py covers each status, an unknown status, a bad note list, and a todo item with a question (refused)."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "Only you approve, by moving an item from not started to todo; /build builds only todo items and skips the rest",
+      "files": [
+        ".claude/hooks/workflow_policy.py",
+        ".claude/hooks/workflow_precheck.py",
+        ".claude/skills/build/SKILL.md",
+        "tests/workflow/test_hooks.py",
+        "tests/workflow/test_precheck.py"
+      ],
+      "changes": [
+        "workflow_policy.py normalize: drop each item's status, then compare old and new, so /build can change only statuses.",
+        "workflow_policy.py plan_decision for /plan: an added or changed item (matched by its text) must be not started or blocked; an unchanged item keeps its status or becomes blocked or not started.",
+        "workflow_policy.py plan_decision for /build: an item status may only go todo to doing, doing to done, or todo to done. Remove RULES and plan_status_error.",
+        "workflow_policy.py active_build: source files may be written in /build only while the current branch's plan has an item that is doing.",
+        "workflow_precheck.py: /build is refused unless some item is todo or doing, with \"/build: no item is todo. Set the items you approve from not started to todo.\"; /verify on a plan needs at least one done item.",
+        "build/SKILL.md: work through the todo items only; set each to doing when you start it and to done when it is finished; skip not started and blocked items and list them in the reply. No plan status changes.",
+        "test_hooks.py and test_precheck.py: /plan can't set todo or done, /build's allowed and refused moves, no source writes until an item is doing, and /build refused when nothing is todo."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "/verify marks each done item it checks as verified (not human-verified), only you set verified or skipped, and the GitHub check passes only when every item is verified or skipped",
+      "files": [
+        ".claude/scripts/validate_plan.py",
+        ".github/workflows/specflow-plans.yml",
+        ".claude/hooks/workflow_policy.py",
+        ".claude/skills/verify/SKILL.md",
+        "tests/workflow/test_validate_plan.py",
+        "tests/workflow/test_hooks.py"
+      ],
+      "changes": [
+        "workflow_policy.py plan_decision for /verify: an item status may only go from done to verified (not human-verified); nothing else in the plan may change.",
+        "workflow_policy.py: no command may set an item to todo, verified or skipped; only you do that by hand.",
+        "verify/SKILL.md: the requirement is the goal and the done items; set each done item that passes to verified (not human-verified) and leave a failing one done; list blocked, skipped and not started items as not built; at the end, remind you to test and set the items to verified.",
+        "validate_plan.py main: replace --verified with --finished: fail a plan when any item is not verified or skipped, printing \"  - item not finished: '<text>' is <status>\" for each. Blocked items fail too. Remove the old SKIP logic.",
+        "specflow-plans.yml: run python3 .claude/scripts/validate_plan.py --finished.",
+        "test_validate_plan.py test_finished_flag: verified and skipped pass; not started, todo, doing, done, verified (not human-verified) and blocked fail. test_hooks.py: /verify can move done to verified (not human-verified) only, and no command can set todo, verified or skipped."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "npx specflow converts Markdown plans into the new shape",
+      "files": [
+        ".claude/scripts/convert_plans.py",
+        "tests/workflow/test_convert_plans.py",
+        "tests/workflow/test_specflow.py"
+      ],
+      "changes": [
+        "convert_plans.py: drop the plan status; 🔲 and 📝 become not started, ⛔ blocked, and ✅ done, or verified when the plan was Verified, or verified (not human-verified) when it was Verified (not human-verified); every item of a Verified (Skipped) plan becomes skipped.",
+        "convert_plans.py: a ❓, ⚠️ or ❌ line, joined with its numbered lines, becomes a question, warning or out-of-scope note on the work item just above it (or just below, if none is above); a question makes that item blocked.",
+        "test_convert_plans.py and test_specflow.py: expect the new shape."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "The skills, CLAUDE.md and README describe item statuses and approving item by item",
+      "files": [
+        ".claude/skills/plan/SKILL.md",
+        ".claude/skills/history/SKILL.md",
+        ".claude/hooks/workflow_precheck.py",
+        "CLAUDE.md",
+        "README.md"
+      ],
+      "changes": [
+        "plan/SKILL.md: no plan status; new and changed items are not started; questions go on their item and make it blocked; notes about the whole plan go on the closest item; step 5 ends with \"Review it, set the items you approve to todo, then run /build.\"",
+        "history/SKILL.md: report how many items are in each status, and the blocked items with their questions.",
+        "CLAUDE.md Statuses: not started → todo → doing → done → verified (not human-verified) → verified, plus skipped and blocked; only you set todo, verified and skipped; /build builds todo items and skips the rest; /verify marks done items it checked; the GitHub check passes only when every item is verified or skipped.",
+        "README.md: rewrite the Day-to-day table and the Statuses and Questions and blockers parts for item statuses; skipped is set by hand on an item you won't build, and blocked keeps the GitHub check red; drop the notes in brackets and Verified (Skipped)."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "This repo's five plans use the new shape",
+      "files": [
+        "tickets/feature/*.json"
+      ],
+      "changes": [
+        "Rewrite each plan once with a throwaway script in the scratch folder: drop the plan status; a done item becomes done, or verified if the plan was Verified, or verified (not human-verified) if it was Verified (not human-verified); todo becomes not started; blocked stays blocked; question, warning and out-of-scope items become notes on the item just above them.",
+        "Do this last; this plan moves to the new shape too, so its finished items are written as done.",
+        "Check: python3 .claude/scripts/validate_plan.py and all workflow tests pass, and git grep finds no plan-level status, note in brackets, --verified flag or item type left in .claude/, bin/, .github/, tests/, CLAUDE.md or README.md."
+      ],
+      "warnings": [
+        "If the tag and the package.json version differ, publish.yml stops and nothing goes to npm This matters only for a release made by hand.",
+        "A plan on another branch stays Markdown until that branch gets this change and convert_plans.py runs there Until then /build on that branch says there is no plan. Run npx specflow, or python3 .claude/scripts/convert_plans.py, after merging main into it.",
+        "JSON plans are harder to read in a GitHub diff than Markdown, until the plan UI exists The 2-space indent and kept emoji keep the diffs as short as possible.",
+        "/build can edit .claude/ and tickets/ only while hooks are off here, because the hooks protect them Put { \"disableAllHooks\": true } in .claude/settings.local.json before /build, and delete it afterwards.",
+        "A plan edit that leaves the file broken halfway is refused Every Write or Edit must leave a plan that passes the check, so /plan should write the whole file in one Write.",
+        "The done items above describe the item types used so far; the new todos replace those types The done items stay as a record of what was built.",
+        "A plan can be built in part, but the GitHub check stays red until every item is verified or skipped A blocked item fails the check: run /plan once the blocker is solved, or set the item to skipped if you won't build it.",
+        "Notes in brackets, plan statuses and the plan-level Verified (Skipped) go away Approving (todo), signing off (verified) and skipping (skipped) now happen per item, and only you set those three statuses."
+      ],
+      "out_of_scope": [
+        "No release script change: no command for a chosen version, and alpha and beta still start only at the next minor scripts/release.js stays as it is; the README documents how it works today.",
+        "The README does not describe the one-time manual first release (0.1.0) or the npm trusted publisher setup, for now Those steps stay only in tickets/feature/npx-script.md.",
+        "The plan UI, approving from the UI and scheduling builds of chosen todos A later branch, once plans are JSON."
+      ]
+    }
+  ]
+}

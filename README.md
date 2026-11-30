@@ -10,38 +10,41 @@ Claude **reads and advises** by default. It writes only when you type a command,
 | specflow adds | How |
 |---|---|
 | `.claude/hooks/`, `.claude/scripts/`, `.claude/skills/`, `.claude/settings.json` | Copied in. Same-name files are overwritten, including your own `.claude/settings.json`. |
-| `.github/workflows/specflow-plans.yml` | A GitHub check that fails on every push while any plan is not `Verified`. Your other workflow files are never touched. |
+| `.github/workflows/specflow-plans.yml` | A GitHub check that fails on every push while any plan item is not `verified` or `skipped`. Your other workflow files are never touched. |
 | `README-specflow.md` | This guide. Your `README.md` is never touched. |
 | `CLAUDE.md`, `.gitignore` | A block is added at the end between `specflow:start` / `specflow:end` markers. The `CLAUDE.md` block is this repo's `CLAUDE.md`. Your text stays. Re-running replaces the block. |
 
 ## Day-to-day
 ```
-talk  →  /plan  →  approve  →  /build  →  /verify  →  you test  →  open the PR
+talk  →  /plan  →  set items to todo  →  /build  →  /verify  →  you test, set items to verified  →  open the PR
 ```
 
 | You | Claude |
 |---|---|
 | `How should we add reminders?` | Reads the code, asks questions, suggests an approach. Writes nothing. |
-| `/plan` | Writes `tickets/<branch>.md` for the current branch: a Goal, and 🔲 todos with numbered changes below each. Unclear points become ❓ items. Run it again to revise the plan. |
-| *(you)* delete ` (unverified)` from Status | That's your approval. |
-| `/build` | Writes the code and tests, turning each 🔲 into ✅. |
-| `/verify main` | Reviews the branch against `main` and the plan, runs tests, lint and build, and gives a PR link. |
-| *(you)* test it, delete ` (not human-verified)` | That's your sign-off. Commit, push, open the PR. |
+| `/plan` | Writes `tickets/<branch>.json` for the current branch: a goal, and items with their files and changes, all `not started`. An item with an unclear point gets a question and is `blocked`. Run it again to revise the plan. |
+| *(you)* set items to `todo` | That's your approval, item by item. |
+| `/build` | Writes the code and tests for the `todo` items: `doing` while it works, `done` when finished. It skips the other items and lists them. |
+| `/verify main` | Reviews the branch against `main` and the plan's `done` items, runs tests, lint and build, marks each item that passes `verified (not human-verified)`, and gives a PR link. |
+| *(you)* test it, set items to `verified` | That's your sign-off. Commit, push, open the PR. |
 
 **Statuses**
+Each item has its own status. The plan has none.
 ```
-Planned (unverified)  →  Planned  →  Building  →  Built  →  Verified (not human-verified)  →  Verified
+not started  →  todo  →  doing  →  done  →  verified (not human-verified)  →  verified
 ```
-- A note in brackets means "waiting for you". Only you delete it; Claude can't.
-- Re-running `/plan` sets `Planned (revised, unverified)`. Delete the note again to approve.
-- A command won't start until the previous note is gone. The check is plain Python, so it costs no tokens.
-- `Verified (Skipped)`: set it by hand on a plan you won't finish or verify; the plan check skips it.
+plus `skipped` and `blocked`.
+- `/plan` writes new or changed items as `not started`. Items it doesn't touch keep their status.
+- Only you set `todo` (approval), `verified` (sign-off) and `skipped`. Claude can't.
+- `skipped`: set it by hand on an item you won't build; the GitHub check lets it pass.
+- `blocked`: the item has a question. It keeps the GitHub check red until `/plan` solves it.
+- `/build` won't start without a `todo` or `doing` item. The check is plain Python, so it costs no tokens.
 
 **Questions and blockers**
-- Only `/plan` writes plan text. Each item starts with a mark: 🔲 todo, ✅ done, ❓ question, ⚠️ warning, ⛔ blocked, ❌ out of scope. ❓ and ⛔ sit next to the todo they belong to.
-- `/build` and `/verify` change only statuses. When stuck or a check fails, they explain in chat and you run `/plan`.
-- While any ❓ or ⛔ is left, `/build` won't run. Talk it through, then run `/plan` to fold the answers in.
-- Tickets in the old structure (no `Status:` line at the start of a line) are skipped.
+- Only `/plan` writes plan text. Notes live inside the item they belong to: `questions`, `warnings` and `out_of_scope`.
+- A question makes its item `blocked`. `/build` skips `blocked` and `not started` items. Talk it through, then run `/plan` to fold the answers in; the item goes back to `not started`.
+- `/build` and `/verify` change only item statuses. When stuck or a check fails, they explain in chat and you run `/plan`.
+- A Markdown plan (a `tickets/*.md` file with a `Status:` line) fails the plan check and blocks `/plan` and `/build` until you convert it: `python3 .claude/scripts/convert_plans.py`, or `npx specflow`. Other `.md` files in `tickets/` are ignored.
 
 **Other commands**
 - `/verify <PR link or branch> <requirement>`: reviews any PR or branch against a requirement you paste. Touches no plan.
@@ -52,9 +55,9 @@ Planned (unverified)  →  Planned  →  Building  →  Built  →  Verified (no
 
 ## Good to know
 - **Branch names** must look like `feature/<ticket-id>` or `bug/<ticket-id>`; `/plan` refuses `main` and anything else. To change the format, edit `branch-pattern:` at the top of `.claude/skills/plan/SKILL.md`.
-- **One branch, one plan.** `feature/x` → `tickets/feature/x.md`.
+- **One branch, one plan.** `feature/x` → `tickets/feature/x.json`.
 - **Plain words never write.** "Please implement it" gets advice, not code.
-- Check plans: `python3 .claude/scripts/validate_plan.py`. Add `--verified` to also fail unless every plan is `Verified`, as the GitHub check does.
+- Check plans: `python3 .claude/scripts/validate_plan.py`. Add `--finished` to also fail unless every item is `verified` or `skipped`, as the GitHub check does.
 - Run the workflow's tests: `python3 -m unittest discover -s tests/workflow -t tests/workflow`. They also need Node, for `npm pack`.
 
 ## Changing the workflow itself
@@ -63,7 +66,7 @@ Claude can't edit `.claude/`, `CLAUDE.md` or `.git/`. To let it, put `{ "disable
 ## Uninstall
 Close Claude Code, then run `npx specflow --uninstall` (or `bunx specflow --uninstall`) in your project. It lists what it removes and asks first. It removes only what specflow added; a file or folder that still holds your own content is kept.
 - If `.claude/settings.json` was yours before, restore it: `git checkout -- .claude/settings.json`.
-- `docs/PRD.md` and `tickets/` are plain Markdown. Keep or delete them.
+- `docs/PRD.md` is Markdown and `tickets/` holds JSON plans. Keep or delete them.
 - Reopen Claude Code and check `/hooks` lists no workflow hooks.
 
 ## Limits
@@ -72,7 +75,31 @@ Close Claude Code, then run `npx specflow --uninstall` (or `bunx specflow --unin
 - Claude Code must use Bash (Git Bash on Windows) because the hooks block PowerShell. Tests run on Linux, macOS and Windows.
 
 ## Releasing
-On `main` with nothing uncommitted, run `bun run release:patch "what changed"` (or `release:minor`, `release:major`, `release:alpha`, `release:beta`; with npm: `npm run release:patch -- "what changed"`). It bumps the version, commits, creates the tag with your message and pushes both. The publish workflow puts it on npm.
+Be on `main` with nothing uncommitted (untracked files count too). The message is required and goes in quotes.
+```
+bun run release:<patch|minor|major|alpha|beta> "what changed"
+npm run release:<patch|minor|major|alpha|beta> -- "what changed"
+```
+The script bumps the version in `package.json`, commits with your message, creates the annotated tag `v<version>` with the same message, and pushes both to `origin main`. Then `publish.yml` puts it on npm: `-alpha.` versions under the npm tag `alpha`, `-beta.` under `beta`, all others under `latest`, so `npx specflow` keeps getting the latest stable version.
+
+**How versions move**
+- `alpha` or `beta` on a stable version starts at the next minor, with `.0`: `0.1.0` → `0.2.0-alpha.0`, `1.1.4` → `1.2.0-beta.0`.
+- The same kind again only raises the last number: `0.2.0-beta.0` → `0.2.0-beta.1`.
+- `beta` on an alpha keeps the version and starts at `beta.0`. `alpha` on a beta is refused.
+- `minor` or `patch` on a prerelease drops the `-alpha.n` / `-beta.n` part.
+
+| Command | Version |
+|---|---|
+| *(start)* | `0.1.0` |
+| `release:alpha` | `0.2.0-alpha.0` |
+| `release:alpha` | `0.2.0-alpha.1` |
+| `release:beta` | `0.2.0-beta.0` |
+| `release:beta` | `0.2.0-beta.1` |
+| `release:minor` | `0.2.0` |
+| `release:patch` | `0.2.1` |
+
+- The script can't make a prerelease of the next major (`1.0.0-beta.0`) or of a patch (`1.2.3-beta.1`), and can't jump to a chosen version.
+- Versions are semver, so a beta is written `1.2.0-beta.1`, not `1.2.0.beta.1`.
 - Try a prerelease with `npx specflow@alpha` or `npx specflow@beta`.
 
 This repo also holds `bin/specflow.js` (the installer), `package.json`, `.github/workflows/test.yml` and `publish.yml`, and `tests/workflow/`. These aren't installed. Its `CLAUDE.md` is the block added to your `CLAUDE.md`.

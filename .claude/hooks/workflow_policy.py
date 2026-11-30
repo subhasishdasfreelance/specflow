@@ -8,18 +8,18 @@ import sys
 import tempfile
 from pathlib import Path
 
+from workflow_precheck import current_branch, ticket_text
 from workflow_state import project_root
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import validate_plan as vp  # noqa: E402
 
-# Allowed (from, to) status changes for /build and /verify. /plan is handled in plan_status_error.
-# Only the user removes a note in brackets, so no rule ever removes one.
-RULES = {
-    "build": {("Planned", "Building"), ("Building", "Built")},
-    "verify": {("Built", vp.CLAUDE_VERIFIED)},
+# Item status moves /build and /verify may make. /plan is handled in plan_item_error.
+# Only the user sets todo, verified and skipped, so no rule ever sets them.
+MOVES = {
+    "build": {(vp.TODO, vp.DOING), (vp.DOING, vp.DONE), (vp.TODO, vp.DONE)},
+    "verify": {(vp.DONE, vp.CLAUDE_VERIFIED)},
 }
-FREE_LINE = re.compile(r"^Status:")
 READ_ONLY_MSG = ("{mode} mode: application files are read-only. "
                  "Use /vibe for ad-hoc changes, or /plan then /build.")
 
@@ -74,14 +74,9 @@ def has_conflict_markers(path):
 
 
 def active_build():
-    """True when some plan is 'Building' (only reachable from an approved plan)."""
-    for p in vp.ticket_files():
-        try:
-            if vp.plan_status(p.read_text(encoding="utf-8")) == "Building":
-                return True
-        except OSError:
-            pass
-    return False
+    """True when the current branch's plan has an item that is doing (only reachable from todo)."""
+    text = ticket_text(current_branch())
+    return text is not None and vp.DOING in vp.item_statuses(text)
 
 
 def source_write(mode):
@@ -89,7 +84,7 @@ def source_write(mode):
         return None
     if mode == "build":
         return None if active_build() else (
-            "/build: no plan is 'Building'. Set a Planned plan to Building first.")
+            "/build: no item is doing. Set the item you work on from todo to doing first.")
     return READ_ONLY_MSG.format(mode=mode)
 
 
@@ -130,32 +125,35 @@ def simulate(tool, ti, old):
     return text
 
 
+def without_status(item):
+    return {key: value for key, value in item.items() if key != "status"}
+
+
 def normalize(text):
-    """Plan text minus the parts status updates may change (Status line, 🔲 -> ✅ marks)."""
-    out = []
-    for line in text.splitlines():
-        if line.startswith(vp.TICKED):
-            line = vp.TODO + line[len(vp.TICKED):]
-        if not FREE_LINE.match(line):
-            out.append(line.rstrip())
-    return "\n".join(out).strip()
+    """The plan without its item statuses, the only part /build and /verify may change."""
+    plan = vp.parse(text) or {}
+    return {**plan, "items": [without_status(i) for i in vp.items(plan)]}
 
 
-def plan_status_error(old_status, new_status, is_new):
-    """/plan: a new plan starts unverified; changing an existing one marks it revised."""
-    if is_new:
-        ok = new_status == vp.UNVERIFIED
-    else:
-        ok = new_status == vp.REVISED or new_status == old_status == vp.UNVERIFIED
-    if ok:
-        return None
-    want = vp.UNVERIFIED if is_new else vp.REVISED
-    return f"/plan: status must be '{want}', not '{new_status}'."
+def plan_item_error(old, new):
+    """/plan: a new or changed item is not started or blocked; an unchanged one keeps its status."""
+    before = {i["text"]: i for i in vp.items(vp.parse(old) or {})}
+    for item in vp.items(vp.parse(new)):
+        status, prev = item["status"], before.get(item["text"])
+        allowed = {vp.NOT_STARTED, vp.BLOCKED}
+        if prev is not None and without_status(prev) == without_status(item):
+            allowed.add(prev["status"])
+        if status not in allowed:
+            return f"/plan: '{item['text']}' can't be {status}; new or changed items are not started or blocked."
+    return None
 
 
 def plan_decision(mode, args, tool, ti, path):
-    if mode not in ("plan", *RULES):
-        return "Tickets change only through /plan (statuses via /build, /verify)."
+    if mode not in ("plan", *MOVES):
+        return "Tickets change only through /plan (item statuses via /build, /verify)."
+    expected = os.path.realpath(project_root() / "tickets" / f"{current_branch()}.json")
+    if path != expected:
+        return "Plans live only in tickets/<branch>.json."
     try:
         old = Path(path).read_text(encoding="utf-8")
     except FileNotFoundError:
@@ -163,14 +161,17 @@ def plan_decision(mode, args, tool, ti, path):
     new = simulate(tool, ti, old)
     if new is None:
         return "Plans must be changed with Write or Edit."
-    a = vp.plan_status(old)
-    b = vp.plan_status(new)
+    errors = vp.validate(new)
+    if errors:
+        return f"Plan check failed: {errors[0]}"
     if mode == "plan":
-        return plan_status_error(a, b, not old)
+        return plan_item_error(old, new)
     if not old:
         return "Only /plan can create a plan."
     if normalize(old) != normalize(new):
-        return f"/{mode} may only change the Status line and 🔲 -> ✅ marks."
-    if a != b and (a, b) not in RULES[mode]:
-        return f"/{mode}: status {a} -> {b} is not allowed."
+        return f"/{mode} may only change item statuses."
+    for before, after in zip(vp.items(vp.parse(old) or {}), vp.items(vp.parse(new))):
+        a, b = before["status"], after["status"]
+        if a != b and (a, b) not in MOVES[mode]:
+            return f"/{mode}: item status {a} -> {b} is not allowed."
     return None

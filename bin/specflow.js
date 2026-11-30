@@ -4,7 +4,7 @@
 //   - copies .claude/, .github/workflows/specflow-plans.yml and README-specflow.md
 //   - adds this package's CLAUDE.md to the end of CLAUDE.md and two lines to .gitignore,
 //     each inside "specflow:start" / "specflow:end" markers (re-running replaces them)
-//   - cleans up an old specit install and turns old 📝 todo marks into 🔲
+//   - cleans up an old specit install and turns old Markdown plans into JSON plans
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -19,8 +19,6 @@ const GITIGNORE_LINES = ".claude/runtime/\n.claude/settings.local.json";
 const OLD_README = "README-specit.md";
 const OLD_MD_MARKERS = ["<!-- specit:start -->", "<!-- specit:end -->"];
 const OLD_GI_MARKERS = ["# specit:start", "# specit:end"];
-const OLD_MARK = "📝";
-const NEW_MARK = "🔲";
 const PYTHON_HINT = `specflow needs Python 3. Install it and make sure "python3 --version" works in a new terminal, then run specflow again.
 On Windows, install Python from the Microsoft Store (it adds python3), or copy python.exe to python3.exe in the same folder.`;
 
@@ -37,11 +35,11 @@ function listFiles() {
   return [...walk(PKG, ".claude"), ...walk(PKG, ".github")].sort();
 }
 
-// Tickets that still mark a todo with the old 📝.
+// Markdown plans (tickets with a "Status:" line) that get turned into JSON plans.
 function oldPlans() {
   if (!fs.existsSync("tickets")) return [];
   return walk(".", "tickets")
-    .filter((f) => f.endsWith(".md") && lines(f).some((line) => line.startsWith(OLD_MARK)))
+    .filter((f) => f.endsWith(".md") && lines(f).some((line) => line.startsWith("Status:")))
     .sort();
 }
 
@@ -134,13 +132,14 @@ async function install() {
   if (fs.existsSync(OLD_README)) show("remove", OLD_README);
   if (hasLine("CLAUDE.md", OLD_MD_MARKERS[0])) show("remove", "CLAUDE.md (old specit block)");
   if (hasLine(".gitignore", OLD_GI_MARKERS[0])) show("remove", ".gitignore (old specit lines)");
-  for (const plan of plans) show("update", `${plan} (${OLD_MARK} to ${NEW_MARK})`);
+  for (const plan of plans) show("convert", `${plan} to ${plan.replace(/\.md$/, ".json")}`);
   if (!(await confirmed())) return;
 
   for (const file of files) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.copyFileSync(path.join(PKG, file), file);
   }
+  spawnSync("python3", ["-B", ".claude/scripts/convert_plans.py"], { stdio: "inherit" });
   fs.copyFileSync(path.join(PKG, "README.md"), README);
   fs.rmSync(OLD_README, { force: true });
   removeBlock("CLAUDE.md", OLD_MD_MARKERS);
@@ -148,10 +147,6 @@ async function install() {
   const claudeBlock = fs.readFileSync(path.join(PKG, "CLAUDE.md"), "utf8").replace(/\n+$/, "");
   addBlock("CLAUDE.md", MD_MARKERS, claudeBlock);
   addBlock(".gitignore", GI_MARKERS, GITIGNORE_LINES);
-  for (const plan of plans) {
-    const marked = lines(plan).map((line) => (line.startsWith(OLD_MARK) ? NEW_MARK + line.slice(OLD_MARK.length) : line));
-    fs.writeFileSync(plan, marked.join("\n"));
-  }
   console.log("Done. Restart Claude Code and run /hooks.");
 }
 

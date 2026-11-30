@@ -1,6 +1,8 @@
 """scripts/release.js, run in a throwaway git repo with a bare repo as its origin."""
 import json
+import os
 import shutil
+import stat
 import subprocess
 import tempfile
 import unittest
@@ -9,10 +11,16 @@ from pathlib import Path
 from helpers import REPO
 
 
+def remove_readonly(func, path, exc):
+    """Git saves its object files as read-only, and Windows refuses to delete those."""
+    os.chmod(path, stat.S_IWRITE)
+    func(path)
+
+
 class ReleaseTest(unittest.TestCase):
     def setUp(self):
         tmp = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, tmp)
+        self.addCleanup(shutil.rmtree, tmp, onexc=remove_readonly)
         self.origin = tmp / "origin.git"
         self.repo = tmp / "repo"
         self.git("init", "-q", "--bare", str(self.origin), cwd=tmp)

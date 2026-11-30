@@ -1,5 +1,5 @@
 feature/npx-script
-Status: Verified (Skipped)
+Status: Verified
 
 Goal:
 Anyone can add, update or remove the specflow workflow in any project on Windows, macOS or Linux with npx specflow or bunx specflow, with no bash, curl or GitHub token, an old specit install is cleaned up on the way, plan todos are marked 🔲 instead of 📝 (old plans too), GitHub Actions fails on every push while any plan is not Verified, except plans you mark Verified (Skipped), specit is renamed to specflow everywhere, past tickets included, and bun run release:<kind> "message" makes a release from a clean main.
@@ -122,6 +122,19 @@ Todo:
   2. test_refuses: no message, a branch other than main, a changed file and an untracked file each exit 1, with no new commit or tag.
   3. test_minor_release: release minor "added new option to check history" gives package.json 0.2.0, a commit with that message, an annotated tag v0.2.0 with that message (git cat-file -t v0.2.0 prints tag), and both on the bare origin.
   4. test_prerelease_steps: from 0.1.0, alpha, alpha, beta, then minor give 0.2.0-alpha.0, 0.2.0-alpha.1, 0.2.0-beta.0, then 0.2.0; alpha on 0.2.0-beta.0 exits 1.
+
+
+✅ The release tests delete their temp folder on Windows too, so the Windows CI job passes (tests/workflow/test_release.py)
+
+  1. test_release.py: new function remove_readonly(func, path, exc) that runs os.chmod(path, stat.S_IWRITE) and then func(path) again. Git saves its object files as read-only, and Windows refuses to delete those.
+  2. test_release.py setUp: change self.addCleanup(shutil.rmtree, tmp) to self.addCleanup(shutil.rmtree, tmp, onexc=remove_readonly).
+  3. test_release.py imports: add os and stat.
+  4. Check: the windows-latest job in .github/workflows/test.yml passes with no errors in ReleaseTest, and Linux and macOS still pass.
+
+
+⚠️ The onexc argument of shutil.rmtree needs Python 3.12 or newer
+
+  1. CI uses Python 3.x (now 3.15) and this machine has 3.13, so both work. On older Python the release tests would fail to start their cleanup.
 
 
 ✅ publish.yml puts alpha and beta versions under their own npm tag, so npx specflow keeps getting the latest stable version (.github/workflows/publish.yml)

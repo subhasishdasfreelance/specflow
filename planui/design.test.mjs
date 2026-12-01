@@ -5,7 +5,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
-const css = fs.readFileSync(new URL("./design.css", import.meta.url), "utf8");
+// Git on Windows may check the file out with CRLF line endings.
+const css = fs.readFileSync(new URL("./design.css", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 // The --name: #hex tokens in the block that starts with `opening`.
 function tokens(opening) {

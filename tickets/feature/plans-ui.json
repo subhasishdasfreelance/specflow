@@ -3,7 +3,7 @@
   "goal": "A light, dependency-free local page, started with npx specflow ui or bunx specflow ui (bun run planui in this repo), where users read every plan, watch statuses change live while Claude works, and set statuses one by one, many at once or from the keyboard without opening the plan files, with the specflow logo and an Author tab in the help, served so that only the page itself can talk to the local server.",
   "items": [
     {
-      "status": "verified not human verified",
+      "status": "verified human skipped",
       "text": "Focus in the bulk bar survives a re-render, leaving the bar never drops focus to the page body or scrolls the page, and Esc always leaves the bar",
       "files": [
         "planui/app.mjs"
@@ -22,7 +22,7 @@
       ]
     },
     {
-      "status": "verified not human verified",
+      "status": "verified human skipped",
       "text": "The sidebar is dark in every theme, and the open plan shows as a white pill with black text",
       "files": [
         "planui/design.css",
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "status": "verified not human verified",
+      "status": "verified human skipped",
       "text": "With cards ticked, M moves focus to the bulk bar, the arrow keys pick a button, Enter presses it and Esc goes back",
       "files": [
         "planui/shortcuts.mjs",
@@ -78,7 +78,7 @@
       ]
     },
     {
-      "status": "verified not human verified",
+      "status": "verified human skipped",
       "text": "The specflow logo lives in planui/logo and shows in the browser tab, the sidebar and the design page, always on a dark background so it reads clearly",
       "files": [
         "planui/logo/specflow-logo-light.svg",
@@ -447,7 +447,7 @@
       ]
     },
     {
-      "status": "verified not human verified",
+      "status": "verified human skipped",
       "text": "The open plan in the sidebar stands out clearly, filled like the active filter chip, and its mini progress bar stays visible",
       "files": [
         "planui/styles.css"
@@ -461,7 +461,7 @@
       ]
     },
     {
-      "status": "verified not human verified",
+      "status": "verified human skipped",
       "text": "The page uses only two fonts, the system sans-serif and DM Mono: titles use the sans-serif at a smaller size, and the condensed title font is removed",
       "files": [
         "planui/design.css",
@@ -774,7 +774,7 @@
       ]
     },
     {
-      "status": "verified not human verified",
+      "status": "verified human skipped",
       "text": "The sidebar and plan page are built only from the design system and fill the window with no outer frame, with filter chips, real buttons, and item cards that have an obvious status dropdown and an obvious Details toggle whose opened area stands out",
       "files": [
         "planui/plan-view.mjs",

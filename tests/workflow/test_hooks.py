@@ -179,7 +179,7 @@ class PlanModeTest(HookTest):
 
     def test_new_items_are_not_started_or_blocked(self):
         self.slash("plan")
-        for status in ["todo", "doing", "done", "verified", "skipped"]:
+        for status in ["todo", "doing", "done", "verified", "verified human skipped"]:
             self.assertDenied(self.write(PLAN, plan_text(status)))
         self.assertAllowed(self.write(PLAN, plan_text()))
         self.assertAllowed(self.write(PLAN, plan_text("blocked")))
@@ -197,7 +197,7 @@ class PlanModeTest(HookTest):
     def test_plan_cannot_approve_or_sign_off(self):
         self.put(PLAN, plan_text())
         self.slash("plan")
-        for status in ["todo", "verified", "skipped"]:
+        for status in ["todo", "verified", "verified human skipped"]:
             self.assertDenied(self.edit(PLAN, head("not started", "Users log in"), head(status, "Users log in")))
         self.assertAllowed(self.edit(PLAN, head("not started", "Users log in"), head("blocked", "Users log in")))
 
@@ -228,7 +228,7 @@ class BuildModeTest(HookTest):
         self.slash("build")
         allowed = [("todo", "doing"), ("doing", "done"), ("todo", "done")]
         denied = [("not started", "todo"), ("blocked", "doing"), ("done", "verified"),
-                  ("doing", "todo"), ("done", "skipped"), ("todo", "verified (not human-verified)")]
+                  ("doing", "todo"), ("done", "verified human skipped"), ("todo", "verified not human verified")]
         for check, pairs in [(self.assertAllowed, allowed), (self.assertDenied, denied)]:
             for old, new in pairs:
                 with self.subTest(f"{old} -> {new}"):
@@ -270,9 +270,10 @@ class VerifyModeTest(HookTest):
 
     def test_verify_sets_claude_verified_only(self):
         self.slash("verify", "main")
-        allowed = [("done", "verified (not human-verified)")]
-        denied = [("done", "verified"), ("verified (not human-verified)", "verified"), ("done", "skipped"),
-                  ("todo", "verified (not human-verified)"), ("doing", "done"), ("not started", "todo")]
+        allowed = [("done", "verified not human verified")]
+        denied = [("done", "verified"), ("verified not human verified", "verified"), ("done", "verified human skipped"),
+                  ("verified not human verified", "verified human skipped"),
+                  ("todo", "verified not human verified"), ("doing", "done"), ("not started", "todo")]
         for check, pairs in [(self.assertAllowed, allowed), (self.assertDenied, denied)]:
             for old, new in pairs:
                 with self.subTest(f"{old} -> {new}"):

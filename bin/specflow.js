@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Usage: specflow [--uninstall]
-// Adds the specflow workflow to the current folder, or removes it again:
+// Usage: specflow [ui | --uninstall]
+// "ui" starts the plans UI server for tickets/ in the current folder (planui/server.mjs).
+// Otherwise it adds the specflow workflow to the current folder, or removes it again:
 //   - copies .claude/, .github/workflows/specflow-plans.yml and README-specflow.md
 //   - adds this package's CLAUDE.md to the end of CLAUDE.md and two lines to .gitignore,
 //     each inside "specflow:start" / "specflow:end" markers (re-running replaces them)
@@ -173,7 +174,8 @@ async function uninstall() {
 function main(args) {
   if (args.length === 0) return install();
   if (args.length === 1 && args[0] === "--uninstall") return uninstall();
-  console.error("Usage: specflow [--uninstall]");
+  if (args.length === 1 && args[0] === "ui") return import("../planui/server.mjs").then((ui) => ui.start(process.cwd()));
+  console.error("Usage: specflow [ui | --uninstall]");
   process.exitCode = 1;
 }
 

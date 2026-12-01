@@ -1,0 +1,468 @@
+/* Specflow design system, in three layers: roles → motion and elevation → components.
+   Components use roles only. glass.css adds the frosted glass; styles.css lays the page out with these.
+   design.test.mjs checks the contrast of the roles, so keep colors as plain hex values. */
+
+@font-face {
+  font-family: "DM Mono";
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/dm-mono-400.woff2") format("woff2");
+}
+
+/* 1. Roles. Light by default; dark when data-theme is dark, or when it is system (or unset) and the system is dark.
+   The sidebar always uses the dark roles. */
+:root {
+  color-scheme: light;
+  --shell: #f2f2f7;
+  --surface: #ffffff;
+  --raised: #e5e5ea;
+  --sunken: #f2f2f7;
+  --text: #000000;
+  --muted: #545458;
+  --line: #d1d1d6; /* decorative lines between areas */
+  --edge: #7c7c80; /* the border of controls: checkboxes, chips, outlined buttons */
+  --focus: #007aff; /* the keyboard focus ring */
+  --selection: #e8f1ff; /* hovered menu rows */
+  --hero: #e5e5ea; /* the header card */
+  --scrim: rgb(0 0 0 / .45); /* dims the page behind the phone sidebar */
+  /* Frosted glass: a tint layer at an opacity, a shine along the top, an edge and a blur.
+     The top bar and the bulk bar share it. */
+  --glass-tint: rgb(255 255 255);
+  --glass-opacity: .65;
+  --glass-shine: rgb(255 255 255 / .7);
+  --glass-edge: rgb(0 0 0 / .08);
+  --glass-blur: 40px; /* shapes behind wash out into a soft haze */
+  --on-fill: #ffffff; /* text on status fills */
+  --shadow-1: 0 1px 2px rgb(0 0 0 / .06);
+  --shadow-2: 0 2px 6px rgb(0 0 0 / .10);
+
+  --s-not-started: transparent;
+  --s-todo: #0040dd;
+  --s-doing: #c93400;
+  --s-done: #8944ab;
+  --s-verified-not-human-verified: #007d8f;
+  --s-verified: #1e7f36; /* a touch deeper than #248a3d, which misses 4.5:1 with white */
+  --s-verified-human-skipped: #7f6545; /* increased-contrast brown */
+  --s-blocked: #d70015;
+
+  /* Marks: bright standard colours for progress bars and dots, the same in both themes */
+  --m-not-started: #d1d1d6;
+  --m-todo: #007aff;
+  --m-doing: #ff9500;
+  --m-done: #af52de;
+  --m-verified-not-human-verified: #30b0c7;
+  --m-verified: #34c759;
+  --m-verified-human-skipped: #a2845e;
+  --m-blocked: #ff3b30;
+}
+
+:root[data-theme="dark"], .sidebar {
+  color-scheme: dark;
+  --shell: #000000;
+  --surface: #1c1c1e;
+  --raised: #2c2c2e;
+  --sunken: #000000;
+  --text: #ffffff;
+  --muted: #c7c7cc;
+  --line: #38383a;
+  --edge: #8e8e93;
+  --focus: #0a84ff;
+  --selection: #1a2c42;
+  --hero: #2c2c2e;
+  --glass-tint: rgb(20 24 38);
+  --glass-opacity: .6;
+  --glass-shine: rgb(255 255 255 / .25);
+  --glass-edge: rgb(255 255 255 / .12);
+  --shadow-1: 0 1px 2px rgb(0 0 0 / .4);
+  --shadow-2: 0 2px 6px rgb(0 0 0 / .5);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) {
+    color-scheme: dark;
+    --shell: #000000;
+    --surface: #1c1c1e;
+    --raised: #2c2c2e;
+    --sunken: #000000;
+    --text: #ffffff;
+    --muted: #c7c7cc;
+    --line: #38383a;
+    --edge: #8e8e93;
+    --focus: #0a84ff;
+    --selection: #1a2c42;
+    --hero: #2c2c2e;
+    --glass-tint: rgb(20 24 38);
+    --glass-opacity: .6;
+    --glass-shine: rgb(255 255 255 / .25);
+    --glass-edge: rgb(255 255 255 / .12);
+    --shadow-1: 0 1px 2px rgb(0 0 0 / .4);
+    --shadow-2: 0 2px 6px rgb(0 0 0 / .5);
+  }
+}
+
+/* 2. Type, space, shape, motion */
+:root {
+  --font-mono: "DM Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-body: system-ui, "Segoe UI", Roboto, sans-serif;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --radius-card: 24px;
+  --radius-panel: 16px;
+  --radius-pill: 999px;
+
+  --dur-fast: 120ms;
+  --dur: 180ms;
+  --dur-slow: 260ms;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --ease-pop: cubic-bezier(.34, 1.56, .64, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: 0ms; --dur: 0ms; --dur-slow: 0ms; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* Motion: each keyframe plays once, when its element appears */
+@keyframes menu-in { from { opacity: 0; transform: translateY(-4px) scale(.96); } }
+@keyframes modal-in { from { opacity: 0; transform: translateY(8px) scale(.97); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes bulk-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes pop { 50% { transform: scale(1.12); } }
+.pop { animation: pop var(--dur) var(--ease-pop); }
+
+/* Status colors: an s- class sets --c, the deep fill that carries white text (pills, buttons),
+   and --m, the bright mark (progress bars, dots), for the element and its children */
+.s-not-started { --c: var(--s-not-started); --m: var(--m-not-started); }
+.s-todo { --c: var(--s-todo); --m: var(--m-todo); }
+.s-doing { --c: var(--s-doing); --m: var(--m-doing); }
+.s-done { --c: var(--s-done); --m: var(--m-done); }
+.s-verified-not-human-verified { --c: var(--s-verified-not-human-verified); --m: var(--m-verified-not-human-verified); }
+.s-verified { --c: var(--s-verified); --m: var(--m-verified); }
+.s-verified-human-skipped { --c: var(--s-verified-human-skipped); --m: var(--m-verified-human-skipped); }
+.s-blocked { --c: var(--s-blocked); --m: var(--m-blocked); }
+
+/* 3. Components */
+*, *::before, *::after { box-sizing: border-box; }
+
+/* No outline after a mouse click; a clear ring for keyboard users */
+:focus:not(:focus-visible) { outline: none; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+body {
+  margin: 0;
+  background: var(--shell);
+  color: var(--text);
+  font: 14px/1.55 var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+button, input { font: inherit; color: inherit; }
+
+.title {
+  margin: 0;
+  font-family: var(--font-body);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.label {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+code, .code {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--raised);
+}
+
+/* Buttons. Every control lifts a little on hover and presses down when clicked. */
+.btn, .btn-ghost, .btn-icon, .select, .chip, .segmented button {
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease), background-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+.btn:hover, .btn-ghost:hover, .btn-icon:hover, .select:hover, .chip:hover { transform: translateY(-1px); box-shadow: var(--shadow-1); }
+.btn:active, .btn-ghost:active, .btn-icon:active, .select:active, .chip:active { transform: translateY(1px) scale(.98); box-shadow: none; }
+
+.btn, .btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 38px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.btn { border: 2px solid transparent; background: var(--text); color: var(--shell); }
+.btn[class*="s-"] { background: var(--c); color: var(--on-fill); }
+.btn.s-not-started { background: transparent; color: var(--text); border-color: var(--edge); }
+.btn-ghost { border: 2px solid var(--edge); background: transparent; }
+.btn-ghost:hover { background: var(--raised); }
+
+.btn-icon {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--shell);
+  font-family: var(--font-mono);
+  font-size: 15px;
+}
+
+/* Status pill, and the status dropdown: a pill button that opens a .menu */
+.pill, .select {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 34px;
+  padding: 0 14px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--c);
+  color: var(--on-fill);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.select { padding-right: 12px; }
+.select .chevron {
+  width: 7px;
+  height: 7px;
+  margin: -3px 0 0 var(--space-1);
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform var(--dur) var(--ease), margin var(--dur) var(--ease);
+}
+.select[aria-expanded="true"] .chevron { margin-top: 3px; transform: rotate(-135deg); }
+.pill.s-not-started, .select.s-not-started { color: var(--text); border-color: var(--edge); }
+.s-doing .icon { animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+
+.select-wrap { position: relative; display: inline-flex; }
+.menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 20;
+  min-width: 100%;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-2);
+}
+.menu-label { padding: 4px 10px 6px; }
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+.menu-item:focus { outline: none; }
+.menu-item:hover, .menu-item:focus { background: var(--selection); }
+
+/* Filter chip */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 34px;
+  padding: 0 14px;
+  border: 2px solid var(--edge);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+.chip:hover { background: var(--raised); }
+.chip.active { background: var(--text); color: var(--shell); border-color: var(--text); }
+.chip .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--m); }
+.chip .dot.s-not-started { border: 2px solid currentColor; }
+
+/* Theme switch: three buttons in one pill, the active one filled */
+.segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 2px solid var(--edge);
+  border-radius: var(--radius-pill);
+}
+.segmented button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.segmented button:hover { background: var(--raised); }
+.segmented button[aria-pressed="true"] { background: var(--text); color: var(--shell); }
+
+/* A key on the keyboard */
+.kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 7px;
+  border: 1px solid var(--edge);
+  border-bottom-width: 3px;
+  border-radius: 8px;
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* Surfaces */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-1);
+}
+.panel {
+  background: var(--sunken);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  padding: var(--space-4);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--text);
+  color: var(--shell);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.banner {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  border: 2px solid var(--s-blocked);
+}
+
+.toast {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-panel);
+  background: var(--text);
+  color: var(--shell);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-2);
+}
+
+/* Dialog: a fixed size; the dialog itself never scrolls, so its rounded corners stay clean.
+   Content scrolls in an inner area instead. Focus moves inside, so the dialog shows no ring of its own. */
+.modal {
+  width: min(860px, calc(100vw - 2 * var(--space-4)));
+  height: 85vh;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-2);
+}
+.modal[open] { display: flex; flex-direction: column; }
+.modal:focus-visible { outline: none; }
+
+/* Tabs: a pill bar like the theme switch, the active tab filled */
+.tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 2px solid var(--edge);
+  border-radius: var(--radius-pill);
+}
+.tabs [role="tab"] {
+  height: 30px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+.tabs [role="tab"]:hover { background: var(--raised); }
+.tabs [role="tab"][aria-selected="true"] { background: var(--text); color: var(--shell); }
+.modal::backdrop { background: rgb(0 0 0 / .45); }
+
+/* Checkbox */
+input[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  border: 2px solid var(--edge);
+  border-radius: 7px;
+  background: var(--surface);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+input[type="checkbox"]:hover { background: var(--raised); }
+input[type="checkbox"]:checked, input[type="checkbox"]:indeterminate { background: var(--text); border-color: var(--text); }
+input[type="checkbox"]:checked::after {
+  content: "";
+  width: 6px;
+  height: 11px;
+  margin-top: -2px;
+  border-right: 2.5px solid var(--shell);
+  border-bottom: 2.5px solid var(--shell);
+  transform: rotate(45deg);
+}
+input[type="checkbox"]:indeterminate::after { content: ""; width: 10px; height: 2.5px; background: var(--shell); }
+
+/* Progress bar: one colored part per status, meeting at straight edges; only the bar's ends are round */
+.progress {
+  display: flex;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  background: var(--raised);
+}
+.progress .segment { min-width: 4px; background: var(--m); }

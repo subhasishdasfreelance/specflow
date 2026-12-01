@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import validate_plan as vp  # noqa: E402
 
 # Item status moves /build and /verify may make. /plan is handled in plan_item_error.
-# Only the user sets todo, verified and skipped, so no rule ever sets them.
+# Only the user sets todo, verified and verified human skipped, so no rule ever sets them.
 MOVES = {
     "build": {(vp.TODO, vp.DOING), (vp.DOING, vp.DONE), (vp.TODO, vp.DONE)},
     "verify": {(vp.DONE, vp.CLAUDE_VERIFIED)},

@@ -15,10 +15,13 @@
     "release:minor": "node scripts/release.js minor",
     "release:patch": "node scripts/release.js patch",
     "release:alpha": "node scripts/release.js alpha",
-    "release:beta": "node scripts/release.js beta"
+    "release:beta": "node scripts/release.js beta",
+    "planui": "bun bin/specflow.js ui"
   },
   "files": [
     "bin",
+    "planui",
+    "!planui/*.test.mjs",
     ".claude/hooks/*.py",
     ".claude/scripts/*.py",
     ".claude/skills/**/*.md",

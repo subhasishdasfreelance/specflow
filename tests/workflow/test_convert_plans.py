@@ -134,7 +134,7 @@ class ConvertPlansTest(unittest.TestCase):
         self.put("feature/z.md", SKIPPED_PLAN)
         self.convert()
         plan = self.converted("feature/z")
-        self.assertEqual([i["status"] for i in plan["items"]], ["skipped", "skipped"])
+        self.assertEqual([i["status"] for i in plan["items"]], ["verified human skipped", "verified human skipped"])
 
     def test_ticket_without_status_left_alone(self):
         text = "# feature/old\n\n- Status: Verified\n\n- [x] **Done** (a.py)\n"

@@ -53,6 +53,13 @@ class ValidatePlanTest(unittest.TestCase):
         self.assertIn("'items' must be a list of objects", errors)
         self.assertIn("no items", vp.validate(changed(plan_text(), items=[])))
 
+    def test_title(self):
+        self.assertEqual(vp.validate(changed(plan_text(), title="Login page")), [])
+        self.assertEqual(vp.validate(plan_text()), [])  # the title is optional
+        for title in ["", "  ", 42, "Use `login`", "x" * 61]:
+            errors = vp.validate(changed(plan_text(), title=title))
+            self.assertTrue(any(e.startswith("'title' must be") for e in errors), title)
+
     def test_unknown_fields(self):
         self.assertIn("unknown field 'status'", vp.validate(changed(plan_text(), status="Planned")))
         old_item = {"type": "todo", **item("todo", "Users log out")}
@@ -141,9 +148,9 @@ class ValidatePlanTest(unittest.TestCase):
                     paths[-1].write_text(text, encoding="utf-8")
                 return run("--finished", *paths)
 
-        ok = check(plan_text("verified"), plan_text("skipped"), plan_text("verified", extra=[item("skipped", "SSO")]))
+        ok = check(plan_text("verified"), plan_text("verified human skipped"), plan_text("verified", extra=[item("verified human skipped", "SSO")]))
         self.assertEqual(ok.returncode, 0, ok.stdout)
-        for status in ["not started", "todo", "doing", "done", "verified (not human-verified)", "blocked"]:
+        for status in ["not started", "todo", "doing", "done", "verified not human verified", "blocked"]:
             fail = check(plan_text("verified"), plan_text("verified", extra=[item(status, "SSO")]))
             self.assertEqual(fail.returncode, 1, status)
             self.assertIn(f"item not finished: 'SSO' is {status}", fail.stdout)

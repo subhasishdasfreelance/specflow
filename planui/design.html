@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Specflow Design System</title>
+  <link rel="icon" type="image/svg+xml" href="/logo/specflow-logo-dark.svg">
+  <link rel="stylesheet" href="/design.css">
+  <link rel="stylesheet" href="/glass.css">
+  <style>
+    /* Layout of this page only */
+    main { max-width: 980px; margin: 0 auto; padding: var(--space-6) var(--space-5) 96px; }
+    header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); }
+    h1.title { font-size: 28px; }
+    h2 { margin: var(--space-6) 0 var(--space-3); font-weight: 400; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+    .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-3); }
+    .swatch { padding: var(--space-3); }
+    .swatch .chip-color { height: 48px; margin-bottom: var(--space-2); border-radius: 12px; border: 1px solid var(--line); }
+    .menu-demo { position: relative; height: 170px; }
+    .menu-demo .menu { animation: none; }
+    .card-demo { padding: var(--space-5); }
+    .topbar-sample { display: flex; justify-content: flex-end; gap: var(--space-3); margin: -40px calc(-1 * var(--space-5)) 40px; padding: var(--space-3) var(--space-5); border-radius: 0; }
+    .glass-demo { overflow: hidden; padding: 40px var(--space-5); border-radius: var(--radius-card); background: linear-gradient(110deg, #ff9500, #af52de 30%, #007aff 55%, #34c759 80%, #ff3b30); }
+    .glass-sample { display: flex; align-items: center; gap: var(--space-3); width: fit-content; margin: 0 auto; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-5); border-radius: var(--radius-pill); font-family: var(--font-mono); font-size: 13px; }
+    .brand { display: flex; align-items: center; gap: var(--space-3); }
+    .logo { width: 40px; height: 40px; border-radius: 10px; }
+    .logo-sample { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); }
+    .logo-sample img { width: 96px; height: 96px; border-radius: 20px; }
+    .logo-sample .on-black { background: #000000; }
+    .hero-demo { padding: var(--space-5); border-radius: var(--radius-card); background: var(--hero); border: 1px solid var(--line); }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="brand">
+        <img class="logo" src="/logo/specflow-logo-dark.svg" alt="">
+        <h1 class="title">Design system</h1>
+      </div>
+      <div class="segmented" role="group" aria-label="Theme">
+        <button type="button" data-theme-choice="system" aria-pressed="true">◐ system</button>
+        <button type="button" data-theme-choice="light" aria-pressed="false">☀ light</button>
+        <button type="button" data-theme-choice="dark" aria-pressed="false">☾ dark</button>
+      </div>
+    </header>
+
+    <h2 class="label">logo (transparent, used on the dark sidebar; dark tile, used everywhere else)</h2>
+    <div class="row">
+      <div class="logo-sample"><img class="on-black" src="/logo/specflow-logo-light.svg" alt="specflow logo, transparent"><span class="label">transparent</span></div>
+      <div class="logo-sample"><img src="/logo/specflow-logo-dark.svg" alt="specflow logo on the dark tile"><span class="label">dark tile</span></div>
+    </div>
+
+    <h2 class="label">roles</h2>
+    <div class="swatches" id="roles"></div>
+
+    <h2 class="label">status pills (white text on deep colours)</h2>
+    <div class="row">
+      <span class="pill s-not-started"><span class="icon">○</span><span class="name">not started</span></span>
+      <span class="pill s-blocked"><span class="icon">⚠</span><span class="name">blocked</span></span>
+      <span class="pill s-todo"><span class="icon">◎</span><span class="name">todo</span></span>
+      <span class="pill s-doing"><span class="icon">◐</span><span class="name">doing</span></span>
+      <span class="pill s-done"><span class="icon">●</span><span class="name">done</span></span>
+      <span class="pill s-verified-not-human-verified"><span class="icon">✓</span><span class="name">verified not human verified</span></span>
+      <span class="pill s-verified"><span class="icon">✔</span><span class="name">verified</span></span>
+      <span class="pill s-verified-human-skipped"><span class="icon">»</span><span class="name">verified human skipped</span></span>
+    </div>
+
+    <h2 class="label">status marks (bright, for progress bars and dots; the same in both themes)</h2>
+    <div class="progress" style="height: 14px">
+      <span class="segment s-not-started" style="flex-grow: 1"></span>
+      <span class="segment s-blocked" style="flex-grow: 1"></span>
+      <span class="segment s-todo" style="flex-grow: 1"></span>
+      <span class="segment s-doing" style="flex-grow: 1"></span>
+      <span class="segment s-done" style="flex-grow: 1"></span>
+      <span class="segment s-verified-not-human-verified" style="flex-grow: 1"></span>
+      <span class="segment s-verified" style="flex-grow: 1"></span>
+      <span class="segment s-verified-human-skipped" style="flex-grow: 1"></span>
+    </div>
+
+    <h2 class="label">buttons</h2>
+    <div class="row">
+      <button type="button" class="btn">primary</button>
+      <button type="button" class="btn-ghost">outlined</button>
+      <button type="button" class="btn s-todo">Move 2 → ◎ todo</button>
+      <button type="button" class="btn s-not-started">Move 1 → ○ not started</button>
+      <button type="button" class="btn-icon" aria-label="Help">?</button>
+      <button type="button" class="select s-done" aria-expanded="false"><span class="icon">●</span><span class="name">done</span><span class="chevron"></span></button>
+    </div>
+
+    <h2 class="label">chips, checkboxes, keys, badge</h2>
+    <div class="row">
+      <button type="button" class="chip active">all <span class="count">9</span></button>
+      <button type="button" class="chip"><span class="dot s-not-started"></span>not started <span class="count">3</span></button>
+      <button type="button" class="chip"><span class="dot s-todo"></span>todo <span class="count">2</span></button>
+      <input type="checkbox" aria-label="Not ticked">
+      <input type="checkbox" checked aria-label="Ticked">
+      <span class="kbd">Shift</span><span class="kbd">S</span>
+      <span class="badge">current branch</span>
+    </div>
+
+    <h2 class="label">tabs</h2>
+    <div class="tabs" role="tablist" aria-label="Example tabs">
+      <button type="button" role="tab" aria-selected="true">Keys</button>
+      <button type="button" role="tab" aria-selected="false">Statuses</button>
+      <button type="button" role="tab" aria-selected="false">README</button>
+    </div>
+
+    <h2 class="label">status menu, open (the hovered row uses the selection color)</h2>
+    <div class="menu-demo">
+      <span class="select-wrap">
+        <button type="button" class="select s-verified-not-human-verified" aria-expanded="true"><span class="icon">✓</span><span class="name">verified not human verified</span><span class="chevron"></span></button>
+        <ul class="menu" role="listbox">
+          <li class="label menu-label" role="presentation">move to</li>
+          <li class="menu-item s-verified" role="option" style="background: var(--selection)"><span class="icon" aria-hidden="true">✔</span>verified</li>
+          <li class="menu-item s-verified-human-skipped" role="option"><span class="icon" aria-hidden="true">»</span>verified human skipped</li>
+        </ul>
+      </span>
+    </div>
+
+    <h2 class="label">frosted glass (top bar once scrolled, bulk bar)</h2>
+    <div class="glass-demo">
+      <div class="glass topbar-sample">
+        <div class="segmented"><button type="button" aria-pressed="true">◐ system</button><button type="button" aria-pressed="false">☀ light</button></div>
+        <button type="button" class="btn-icon" aria-label="Help">?</button>
+      </div>
+      <div class="glass glass-sample">
+        <span>2 selected</span>
+        <button type="button" class="btn s-todo">Move 2 → ◎ todo</button>
+        <button type="button" class="btn-ghost">clear</button>
+      </div>
+    </div>
+
+    <h2 class="label">surfaces</h2>
+    <div class="hero-demo">
+      <p class="label">tickets/feature/example.json</p>
+      <h3 class="title" style="font-size: 22px">Header card</h3>
+      <p>The goal sits here as a caption, across the full width of the card.</p>
+      <div class="progress" style="height: 10px; background: var(--surface)">
+        <span class="segment s-not-started" style="flex-grow: 2"></span>
+        <span class="segment s-todo" style="flex-grow: 1"></span>
+        <span class="segment s-done" style="flex-grow: 3"></span>
+        <span class="segment s-verified" style="flex-grow: 2"></span>
+      </div>
+    </div>
+    <div class="row" style="margin-top: var(--space-4); align-items: stretch">
+      <div class="card card-demo" style="flex: 1">
+        <p>A card on the surface color.</p>
+        <div class="panel">A sunken panel inside it.</div>
+      </div>
+      <div class="card card-demo" style="flex: 1; border-color: var(--focus)">A ticked card, with a blue border.</div>
+    </div>
+    <div class="banner" style="margin-top: var(--space-4)">A banner for problems, such as a plan that can't be read.</div>
+    <p><span class="toast" style="display: inline-block">3 moved to todo · Ctrl+Z to undo</span></p>
+  </main>
+
+  <script>
+    // Swatches of every role, read from the live CSS so they always match design.css.
+    const ROLES = ["shell", "surface", "raised", "sunken", "text", "muted", "line", "edge", "focus", "selection", "hero", "on-fill"];
+    function showRoles() {
+      const styles = getComputedStyle(document.documentElement);
+      document.getElementById("roles").replaceChildren(...ROLES.map((role) => {
+        const box = document.createElement("div");
+        box.className = "card swatch";
+        const color = document.createElement("div");
+        color.className = "chip-color";
+        color.style.background = `var(--${role})`;
+        const name = document.createElement("div");
+        name.className = "label";
+        name.textContent = `--${role} ${styles.getPropertyValue(`--${role}`).trim()}`;
+        box.append(color, name);
+        return box;
+      }));
+    }
+    for (const button of document.querySelectorAll("[data-theme-choice]")) {
+      button.addEventListener("click", () => {
+        document.documentElement.dataset.theme = button.dataset.themeChoice;
+        for (const other of document.querySelectorAll("[data-theme-choice]")) other.setAttribute("aria-pressed", String(other === button));
+        showRoles();
+      });
+    }
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", showRoles);
+    showRoles();
+  </script>
+</body>
+</html>

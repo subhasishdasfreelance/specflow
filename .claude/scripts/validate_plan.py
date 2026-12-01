@@ -3,9 +3,9 @@
 
 Usage: python3 .claude/scripts/validate_plan.py [--finished] [ticket.json ...]
 No ticket names = validate every tickets/**/*.json, and fail for any Markdown plan left in tickets/.
---finished: also fail unless every item is verified or skipped (the GitHub check uses this).
+--finished: also fail unless every item is verified or verified human skipped (the GitHub check uses this).
 
-A plan is a JSON object with a "goal" and "items". Each item has a "status", a "text", its "files"
+A plan is a JSON object with an optional short "title", a "goal" and "items". Each item has a "status", a "text", its "files"
 and "changes", and optional "questions", "warnings" and "out_of_scope" notes.
 """
 import json
@@ -13,12 +13,13 @@ import sys
 from pathlib import Path
 
 NOT_STARTED, TODO, DOING, DONE = "not started", "todo", "doing", "done"
-CLAUDE_VERIFIED, VERIFIED = "verified (not human-verified)", "verified"
-SKIPPED, BLOCKED = "skipped", "blocked"
+CLAUDE_VERIFIED, VERIFIED = "verified not human verified", "verified"
+SKIPPED, BLOCKED = "verified human skipped", "blocked"
 ITEM_STATUSES = [NOT_STARTED, TODO, DOING, DONE, CLAUDE_VERIFIED, VERIFIED, SKIPPED, BLOCKED]
 FINISHED = {VERIFIED, SKIPPED}  # the only statuses the GitHub check lets pass
 NOTES = ["questions", "warnings", "out_of_scope"]
-PLAN_FIELDS = ["goal", "items"]
+PLAN_FIELDS = ["title", "goal", "items"]
+MAX_TITLE = 60
 ITEM_FIELDS = ["status", "text", "files", "changes", *NOTES]
 
 
@@ -76,6 +77,10 @@ def validate(text):
     goal = plan.get("goal")
     if not isinstance(goal, str) or not goal.strip():
         errors.append("missing 'goal'")
+    if "title" in plan:
+        title = plan["title"]
+        if not isinstance(title, str) or not title.strip() or len(title) > MAX_TITLE or "`" in title:
+            errors.append(f"'title' must be one very short sentence (at most {MAX_TITLE} characters, no backticks)")
     if not isinstance(plan.get("items"), list) or len(items(plan)) != len(plan["items"]):
         errors.append("'items' must be a list of objects")
     found = items(plan)
@@ -90,7 +95,7 @@ def validate(text):
 
 
 def unfinished(text):
-    """An error for each item that is not verified or skipped."""
+    """An error for each item that is not verified or verified human skipped."""
     plan = parse(text) or {}
     return [f"item not finished: '{i.get('text')}' is {i.get('status')}"
             for i in items(plan) if i.get("status") not in FINISHED]

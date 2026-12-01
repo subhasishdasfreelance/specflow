@@ -1,0 +1,39 @@
+/* Frosted glass for bars that float over the content, from the glass tokens in design.css.
+   The bar stays transparent; the tint is a layer behind its content, so the opacity fades only the tint, never the text.
+   The shine is a layer over the tint, so it shows in dark mode too. */
+.glass {
+  position: relative;
+  background: transparent;
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+  /* a faint line around the edge; a small shadow */
+  box-shadow: 0 0 0 1px var(--glass-edge), var(--shadow-1);
+  transition: box-shadow var(--dur) var(--ease), -webkit-backdrop-filter var(--dur) var(--ease), backdrop-filter var(--dur) var(--ease);
+}
+.glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--glass-tint);
+  opacity: var(--glass-opacity);
+  transition: opacity var(--dur) var(--ease);
+}
+.glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 1px 0 var(--glass-shine);
+  transition: opacity var(--dur) var(--ease);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass { background: var(--shell); }
+  .glass::before { display: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass { background: var(--shell); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .glass::before { display: none; }
+}

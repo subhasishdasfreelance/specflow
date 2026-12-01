@@ -1,0 +1,978 @@
+{
+  "title": "Read and change plan statuses in the browser",
+  "goal": "A light, dependency-free local page, started with npx specflow ui or bunx specflow ui (bun run planui in this repo), where users read every plan, watch statuses change live while Claude works, and set statuses one by one, many at once or from the keyboard without opening the plan files, with the specflow logo and an Author tab in the help, served so that only the page itself can talk to the local server.",
+  "items": [
+    {
+      "status": "verified human skipped",
+      "text": "Focus in the bulk bar survives a re-render, leaving the bar never drops focus to the page body or scrolls the page, and Esc always leaves the bar",
+      "files": [
+        "planui/app.mjs"
+      ],
+      "changes": [
+        "planui/app.mjs leaveBulk: try in order and focus the first that is on the page: the element saved in state.beforeBulk (not the body), the current card's toggle, the first visible card's toggle, then the select all checkbox ([data-focus=\"select-all\"]).",
+        "planui/app.mjs leaveBulk: every focus call passes { preventScroll: true }, so a mouse click on Move never scrolls back to an old card.",
+        "planui/app.mjs goToBulkBar: save document.activeElement in state.beforeBulk only when it is outside #bulk, so pressing M twice still lets the first Esc leave the bar.",
+        "planui/app.mjs render: before rebuilding, note the index of the focused button when focus is inside #bulk. After renderBulkBar, if the bar still shows, focus the button at that index (or the last one, when there are fewer now) with preventScroll; if the bar is hidden, call leaveBulk. This covers pressing A, S or 1 to 5 in the bar, a live update, a move and the clear button.",
+        "planui/app.mjs: since render now handles a bar that hides, remove clearFromBar (pass clearSelection to renderBulkBar again) and the leaveBulk call at the end of changeStatuses, so leaveBulk never runs twice.",
+        "planui/app.mjs: a focusout listener on #bulk sets state.beforeBulk to null when focus moves to an element outside the bar (relatedTarget is set and not inside #bulk), so leaving by Tab or a click on a control forgets the old place."
+      ],
+      "warnings": [
+        "These paths need a browser, so they are checked by hand: press M, then A, and focus stays in the bar; tick cards in a filter, press M, move them out of the filter, and focus lands on a visible card.",
+        "A click on plain text has no relatedTarget, so leaving the bar that way keeps the old place; a later Move still lands on a card or the old element, never the body."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "The sidebar is dark in every theme, and the open plan shows as a white pill with black text",
+      "files": [
+        "planui/design.css",
+        "planui/styles.css",
+        "planui/design.test.mjs"
+      ],
+      "changes": [
+        "planui/design.css: the dark roles block selector becomes :root[data-theme=\"dark\"], .sidebar, so the sidebar uses the dark roles in every theme. The system dark block stays as it is.",
+        "planui/styles.css .sidebar: background var(--shell), color var(--text) and color-scheme dark, so its text, lines, hover and scrollbar follow the dark roles.",
+        "planui/styles.css .plan-link.open: no change; on the dark roles it already gives a white pill with black text, with the badge and mini progress bar inverted.",
+        "planui/design.test.mjs: every place that finds the dark block by its selector text, such as GLASS_BLOCKS, uses the new selector."
+      ],
+      "warnings": [
+        "In light mode the page becomes two-tone: a black sidebar beside light content. The phone sidebar is dark too."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "A ticked card keeps its normal background and gets a blue border like the hover border, instead of the light blue fill",
+      "files": [
+        "planui/styles.css",
+        "planui/design.css",
+        "planui/design.html"
+      ],
+      "changes": [
+        "planui/styles.css .item.selected: drop the selection background and set only border-color to var(--focus), the same 1px border the hovered card (.item.current) gets, in blue.",
+        "planui/styles.css: move the .item.selected rule below .item.current, so a ticked card under the mouse stays blue.",
+        "planui/design.css --selection comment: it is now used only for hovered menu rows.",
+        "planui/design.html: the ticked card sample shows the blue border on the surface colour, with the text A ticked card, with a blue border.",
+        "The existing design test already checks that the focus blue reaches 3 to 1 on every surface, so the border is easy to see in both themes."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "With cards ticked, M moves focus to the bulk bar, the arrow keys pick a button, Enter presses it and Esc goes back",
+      "files": [
+        "planui/shortcuts.mjs",
+        "planui/shortcuts.test.mjs",
+        "planui/app.mjs",
+        "planui/index.html",
+        "README.md"
+      ],
+      "changes": [
+        "planui/shortcuts.mjs KEYS: add M with action bulkBar and the label Go to the bulk bar of ticked cards; arrow keys pick a button, Enter presses it, Esc goes back. The Keys tab lists it from KEYS as now.",
+        "planui/shortcuts.mjs keyAction: take a new inBulk flag next to menuOpen and legendOpen. While inBulk, ArrowLeft and ArrowRight return bulkStep with step -1 or 1, and Escape returns leaveBulk instead of clear.",
+        "planui/app.mjs keydown: pass inBulk as true when document.activeElement is inside the #bulk element.",
+        "planui/app.mjs keyHandlers bulkBar: with nothing ticked, toast Nothing ticked.; otherwise remember the focused element in state.beforeBulk and focus the first button in #bulk.",
+        "planui/app.mjs keyHandlers bulkStep: move focus to the previous or next button in #bulk, wrapping at both ends. leaveBulk: focus state.beforeBulk if it is still on the page, else the current card's toggle button.",
+        "planui/app.mjs: after a Move button in the bar saves, focus goes back the same way as leaveBulk, so focus never drops to the page body when the bar hides.",
+        "planui/index.html #bulk: add role toolbar and aria-label Move ticked cards.",
+        "planui/shortcuts.test.mjs: M gives bulkBar; with inBulk, ArrowLeft and ArrowRight give bulkStep -1 and 1 and Escape gives leaveBulk; without inBulk, Escape still gives clear and the arrows give null.",
+        "README.md keys table: add a row for M with the same words as the legend."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "The specflow logo lives in planui/logo and shows in the browser tab, the sidebar and the design page, always on a dark background so it reads clearly",
+      "files": [
+        "planui/logo/specflow-logo-light.svg",
+        "planui/logo/specflow-logo-light.png",
+        "planui/logo/specflow-logo-dark.svg",
+        "planui/logo/specflow-logo-dark.png",
+        "planui/server.mjs",
+        "planui/server.test.mjs",
+        "planui/index.html",
+        "planui/design.html",
+        "planui/sidebar.mjs",
+        "planui/styles.css"
+      ],
+      "changes": [
+        "Move the four logo files from the repo root into planui/logo and rename them: gemini-svg (1).svg to specflow-logo-light.svg, Code_Generated_Image.png to specflow-logo-light.png (both transparent), gemini-svg.svg to specflow-logo-dark.svg and Code_Generated_Image (1).png to specflow-logo-dark.png (both on the dark tile). No logo file is left at the repo root.",
+        "planui/logo/specflow-logo-light.svg and specflow-logo-dark.svg: set the width and height attributes to 96 (the viewBox stays 0 0 1024 1024), so the logo shows at a sensible size where no size is set.",
+        "planui/server.mjs TYPES: add .svg as image/svg+xml and .png as image/png. PAGE_FILES: add the four logo/ files.",
+        "planui/index.html and planui/design.html head: one link rel icon tag with type image/svg+xml for the dark tile SVG, used in every theme.",
+        "planui/sidebar.mjs renderSidebar: the brand shows one img with class logo, the transparent logo specflow-logo-light.svg, with empty alt text (the specflow plans title sits next to it), in place of the sf circle. The sidebar is dark in every theme, so the pale frame reads clearly.",
+        "planui/styles.css .logo: 40px by 40px with a 10px radius; the circle, background, colour and font rules go, and there are no theme swap rules.",
+        "planui/design.html: the header shows the dark tile logo in every theme, and a logo section shows the transparent logo on a black background next to the dark tile; no show or hide rules.",
+        "planui/server.test.mjs: /logo/specflow-logo-light.svg answers 200 with image/svg+xml, and /logo/specflow-logo-dark.png answers 200 with image/png."
+      ],
+      "warnings": [
+        "The names stay light and dark, but the light file is the transparent logo, which now shows only on dark backgrounds."
+      ],
+      "out_of_scope": [
+        "Recolouring the logo files, including the bright green arrow."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "The README starts with the dark tile logo, and the help's README tab shows it from the local server",
+      "files": [
+        "README.md",
+        "planui/markdown.mjs",
+        "planui/markdown.test.mjs",
+        "planui/shortcuts.mjs",
+        "planui/styles.css"
+      ],
+      "changes": [
+        "README.md: the first line is the image ![specflow logo](https://raw.githubusercontent.com/subhasishdasfreelance/specflow/main/planui/logo/specflow-logo-dark.svg), above the title. It uses the full link so it also shows on npm and in README-specflow.md copied into other projects. The dark tile reads on both light and dark pages.",
+        "planui/markdown.mjs parseInline: add images, written ![alt](src), as { type: image, alt, src }, matched before links.",
+        "planui/markdown.mjs renderMarkdown(text, { imageSrc }): an image becomes an img element with the src that imageSrc(src) returns and the alt text; when there is no imageSrc or it returns null, only the alt text shows, so the page never loads images from the internet.",
+        "planui/shortcuts.mjs readmePanel: pass an imageSrc that turns any src ending in planui/logo/<file name> into /logo/<file name>, and returns null for everything else.",
+        "planui/styles.css: .md img gets max-width 100% and height auto.",
+        "planui/markdown.test.mjs: ![a](b) parses as an image; the image renders with the src imageSrc gives; with no imageSrc, or when it returns null, only the alt text shows."
+      ],
+      "warnings": [
+        "The README image shows on GitHub and npm only after the logo is pushed to main."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "The help dialog has an Author tab with a short summary of the author and links to the portfolio, GitHub and LinkedIn",
+      "files": [
+        "planui/shortcuts.mjs",
+        "planui/styles.css",
+        "README.md"
+      ],
+      "changes": [
+        "planui/shortcuts.mjs TABS: add { id: author, label: Author } after README; the arrow keys move between all four tabs as now.",
+        "planui/shortcuts.mjs authorPanel(): a small panel with the name Subhasish Das, the role Lead Developer, and two short sentences: 11+ years of full-stack work with Next.js, React, TypeScript, Node.js and Python; builds production software with a spec-driven flow in Claude Code (PRD, plan, build, verify), the same flow specflow brings to any project.",
+        "planui/shortcuts.mjs authorPanel(): three links, Portfolio (https://subhasish-portfolio.vercel.app), GitHub (https://github.com/subhasishdasfreelance) and LinkedIn (https://www.linkedin.com/in/subhasish-das-660a831b2), each opening in a new tab with rel noopener noreferrer.",
+        "planui/shortcuts.mjs renderLegend show: the author id renders authorPanel().",
+        "planui/styles.css: .author layout only (name, role, text and a row of links), from design system tokens.",
+        "README.md Plans UI: the help line lists the Keys, Statuses, README and Author tabs."
+      ],
+      "warnings": [
+        "The summary is written into the page; when the portfolio changes, update it by hand."
+      ],
+      "out_of_scope": [
+        "Email, phone and other contact details from the portfolio."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "No file in this repo names Apple, macOS, Mac or iOS, and the colours and fonts stay as they are",
+      "files": [
+        "planui/design.css",
+        "planui/design.html",
+        "planui/design.test.mjs",
+        "planui/shortcuts.mjs",
+        "planui/shortcuts.test.mjs",
+        "README.md",
+        ".github/workflows/test.yml"
+      ],
+      "changes": [
+        "planui/design.css comments: the green note becomes a touch deeper than #248a3d, which misses 4.5:1 with white; the brown note becomes increased-contrast brown; the marks note becomes bright standard colours for progress bars and dots, the same in both themes. No hex value changes.",
+        "planui/design.css --font-body: system-ui, \"Segoe UI\", Roboto, sans-serif (the -apple-system name goes).",
+        "planui/design.html: the pills heading becomes status pills (white text on deep colours).",
+        "planui/design.test.mjs: the comment on the APCA check becomes black on bright blue.",
+        "planui/shortcuts.mjs KEYS undo: the label becomes Undo your last move. keyAction still accepts the Meta key with Z, without naming it.",
+        "planui/shortcuts.test.mjs: the undo test name says Ctrl+Z and Meta+Z.",
+        "README.md: the colours line becomes pills use deep colours with white text, and progress bars and dots use brighter colours, the same in light and dark; the undo row shows only Ctrl+Z; the limits line says tests run on Linux and Windows.",
+        ".github/workflows/test.yml matrix os: ubuntu-latest and windows-latest.",
+        "Check: grep -riwE for apple, macos, mac and ios over the repo, leaving out .git and tickets/, finds nothing."
+      ],
+      "warnings": [
+        "CI no longer runs the tests on macOS."
+      ],
+      "out_of_scope": [
+        "tickets/feature/npx-script.json still names macOS: only /plan on feature/npx-script can change that plan, or you can edit it by hand."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "The plans server keeps running after a bad request, a file error or a plan deleted while the list is read",
+      "files": [
+        "planui/server.mjs",
+        "planui/server.test.mjs"
+      ],
+      "changes": [
+        "planui/server.mjs saveStatuses: answer 400 unless the body is an object, body.path is a string and every change is an object with a numeric index.",
+        "planui/server.mjs: the call to saveStatuses gets a catch that answers 500, and handle runs inside try/catch that answers 500, so no error stops the process.",
+        "planui/server.mjs listPlans: read each plan's change time once with statSync inside try/catch, skip files that are gone, sort by that time, then read each file inside try/catch and skip it if it vanished.",
+        "planui/server.test.mjs: a null body, a non-string path and a change that is null each get 400; a plan path that is a folder gets 500; after each, /api/plans still answers."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "Another site can't show the plans page inside a frame",
+      "files": [
+        "planui/server.mjs",
+        "planui/server.test.mjs"
+      ],
+      "changes": [
+        "planui/server.mjs send: every response also sends X-Frame-Options DENY and Content-Security-Policy frame-ancestors 'none'.",
+        "planui/server.test.mjs: the page and an API response carry both headers."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "The glass top shine shows above the tint, so dark mode gets its light top edge",
+      "files": [
+        "planui/design.css",
+        "planui/styles.css"
+      ],
+      "changes": [
+        "planui/design.css .glass box-shadow: drop the inset shine and keep the 0 0 0 1px var(--glass-edge) ring and var(--shadow-1).",
+        "planui/design.css: new .glass::after rule, a layer over the tint (position absolute, inset 0, border-radius inherit, pointer-events none) with box-shadow inset 0 1px 0 var(--glass-shine) and a transition on opacity.",
+        "planui/design.css fallbacks: keep .glass::after, since the shine also suits the solid bar.",
+        "planui/styles.css .topbar.at-top::after: opacity 0, next to the ::before rule, so the shine fades with the rest."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "The top bar shows the right look when the page opens already scrolled",
+      "files": [
+        "planui/app.mjs"
+      ],
+      "changes": [
+        "planui/app.mjs: move the at-top toggle into a small function, call it from the scroll listener and once right after adding it."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "Status menu rows show each status icon, and closing the menu by clicking outside never leaves focus nowhere",
+      "files": [
+        "planui/status-menu.mjs"
+      ],
+      "changes": [
+        "planui/status-menu.mjs menu rows: show the status icon from STATUSES, as the pill does, in place of the plain dot.",
+        "planui/status-menu.mjs outside click handler: after closing, focus the status button again when focus would otherwise fall to the page body."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "Keyboard focus stays on select all, a filter chip or expand and collapse all after the page re-renders",
+      "files": [
+        "planui/plan-view.mjs",
+        "planui/app.mjs"
+      ],
+      "changes": [
+        "planui/plan-view.mjs: give select all, each filter chip and the Expand all and Collapse all buttons a data-focus key (select-all, chip-<status>, expand-all, collapse-all).",
+        "planui/app.mjs render: when the focused element is not inside a card but has a data-focus key, focus the element with the same key in main again after rendering."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "A status change or undo that can't reach the server shows a message, and a failed undo can be tried again",
+      "files": [
+        "planui/status-menu.mjs",
+        "planui/app.mjs"
+      ],
+      "changes": [
+        "planui/status-menu.mjs postChanges: wrap the fetch and res.json in try/catch; on failure show the toast Can't reach the plans server and return null.",
+        "planui/app.mjs undo: clear state.lastMove only after postChanges returns the new text."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "The dimmed backdrop behind the phone sidebar uses a design token, not a raw colour",
+      "files": [
+        "planui/design.css",
+        "planui/styles.css"
+      ],
+      "changes": [
+        "planui/design.css: new --scrim role, rgb(0 0 0 / .45), in the light block.",
+        "planui/styles.css .sidebar on phones: box-shadow 0 0 0 100vmax var(--scrim) in place of the raw colour."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "The plan template passes the plan checker as it is, including its 60 character title limit",
+      "files": [
+        ".claude/skills/plan/plan-template.json",
+        "tests/workflow/test_validate_plan.py"
+      ],
+      "changes": [
+        ".claude/skills/plan/plan-template.json title: <short sentence on what the change does>, under 60 characters.",
+        "tests/workflow/test_validate_plan.py test_template_is_valid: validate the template as it is, without swapping in another title."
+      ],
+      "warnings": [
+        "These files sit in .claude/, which the hooks protect; /build can edit them only while the hooks are off."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "The README says the sidebar lists the most recently changed plans first",
+      "files": [
+        "README.md"
+      ],
+      "changes": [
+        "README.md plans UI section: the sidebar line says plans are listed newest changed first, in their folder groups."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "design.css stays under 500 lines: the glass rules move to their own file",
+      "files": [
+        "planui/glass.css",
+        "planui/design.css",
+        "planui/index.html",
+        "planui/design.html",
+        "planui/server.mjs"
+      ],
+      "changes": [
+        "planui/glass.css: new file with the .glass, .glass::before and .glass::after rules and their two fallbacks, moved from design.css; the glass tokens stay in design.css.",
+        "planui/index.html and planui/design.html: link /glass.css right after /design.css.",
+        "planui/server.mjs PAGE_FILES: add glass.css."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "The npm package leaves out the plans UI test files",
+      "files": [
+        "package.json"
+      ],
+      "changes": [
+        "package.json files: add !planui/*.test.mjs after planui."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "The markdown renderer shows bold, code and links only; italics are no longer parsed",
+      "files": [
+        "planui/markdown.mjs",
+        "planui/markdown.test.mjs"
+      ],
+      "changes": [
+        "planui/markdown.mjs parseInline: remove the italic group from the pattern and the italic branch.",
+        "planui/markdown.mjs inline: remove the italic case that builds an em element.",
+        "planui/markdown.mjs: the comments at the top no longer list italic.",
+        "planui/markdown.test.mjs: the italic test becomes a test that *(you)* stays plain text, stars included."
+      ],
+      "warnings": [
+        "README.md uses *(you)* and *(start)* in three table rows, so the README tab will show them with their stars."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "design.css has no unused palette layer: the 17 named palette tokens are gone and the roles keep their hex values",
+      "files": [
+        "planui/design.css"
+      ],
+      "changes": [
+        "planui/design.css: remove the palette :root block with the 17 named palette tokens and its comment.",
+        "planui/design.css: renumber the layer comments that follow, so roles become layer 1.",
+        "planui/design.css: keep the note on the deeper green #1e7f36 (it misses 4.5:1 with white at #248a3d) next to the green role."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "The top bar fades smoothly into glass when you scroll down and back out when you return to the top",
+      "files": [
+        "planui/index.html",
+        "planui/app.mjs",
+        "planui/styles.css",
+        "planui/design.css"
+      ],
+      "changes": [
+        "planui/index.html: the header gets class topbar glass at-top, so it always has the glass layers.",
+        "planui/app.mjs scroll listener: toggles at-top when window.scrollY is 0, in place of toggling glass.",
+        "planui/styles.css: new .topbar.at-top rule with box-shadow none and backdrop-filter none, and .topbar.at-top::before with opacity 0, so the bar looks like the page at the top.",
+        "planui/design.css .glass: transition on box-shadow and backdrop-filter, and .glass::before a transition on opacity, all var(--dur) var(--ease), so the change fades both ways."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "The top bar rule sets no background, border or transition of its own; the glass class gives it its tint and its fade",
+      "files": [
+        "planui/styles.css"
+      ],
+      "changes": [
+        "planui/styles.css .topbar: remove background transparent, since a header is see-through by default.",
+        "planui/styles.css .topbar: remove border-bottom 1px solid transparent, left over from the old top bar glass edge.",
+        "planui/styles.css .topbar: remove the transition line; the fade now comes from the glass class.",
+        "planui/styles.css: move the note that the bar looks like the page until you scroll, then app.mjs removes at-top, into the comment above .topbar."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "The glass tint is a layer behind the bar's content, 65% white in light mode and 60% navy rgb(20 24 38) in dark mode, while the bar itself stays transparent",
+      "files": [
+        "planui/design.css",
+        "planui/design.test.mjs"
+      ],
+      "changes": [
+        "planui/design.css: replace the --glass token with --glass-tint and --glass-opacity: rgb(255 255 255) and .65 in the light block, rgb(20 24 38) and .6 in both dark blocks.",
+        "planui/design.css: the frosted glass comment above the tokens describes the tint layer and no longer says 55%.",
+        "planui/design.css .glass: background transparent and position relative; .topbar and .bulk in styles.css load later and keep their sticky and fixed position.",
+        "planui/design.css: new .glass::before rule, an empty layer filling the bar (position absolute, inset 0, z-index -1, border-radius inherit) with background var(--glass-tint) and opacity var(--glass-opacity).",
+        "planui/design.css fallbacks: where blur is not supported or reduced transparency is asked for, .glass keeps its solid shell background and .glass::before is hidden.",
+        "planui/design.test.mjs: the glass contrast test reads --glass-tint and --glass-opacity in every theme block, mixes the tint at that opacity over pure black and pure white, and checks that --text reaches 4.5 to 1."
+      ],
+      "warnings": [
+        "Dark mode at 60% gives 4.6 to 1 over a white area, just above WCAG AA, so the dark opacity can't go lower."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "The glass shows in dark mode: a light edge and top shine in dark mode only, and the colour boost back in both modes",
+      "files": [
+        "planui/design.css",
+        "planui/design.test.mjs"
+      ],
+      "changes": [
+        "planui/design.css: new --glass-edge token, rgb(0 0 0 / .08) in the light block and rgb(255 255 255 / .12) in both dark blocks.",
+        "planui/design.css .glass box-shadow: the 0 0 0 1px ring uses var(--glass-edge) in place of the fixed rgb(0 0 0 / .08), so light mode looks the same.",
+        "planui/design.css --glass-shine in both dark blocks: rgb(255 255 255 / .25) in place of .1; light stays as it is.",
+        "planui/design.css .glass backdrop-filter and -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%), so coloured pills glow through the glass.",
+        "planui/design.test.mjs: a test checks that every theme block defines --glass-edge."
+      ],
+      "warnings": [
+        "This goes back on the earlier choice of only a fill, a shadow and a blur."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "The sidebar lists plans by when their file last changed, most recent first, and keeps the folder groups: the folder with the newest plan comes first",
+      "files": [
+        "planui/server.mjs",
+        "planui/server.test.mjs",
+        "planui/sidebar.mjs",
+        "planui/sidebar.test.mjs"
+      ],
+      "changes": [
+        "planui/server.mjs listPlans: read each plan file's last change time with fs.statSync(...).mtimeMs and sort the plans list newest first, in place of the name order from planPaths.",
+        "planui/server.test.mjs: a test with two plans of different change times checks that the newer one comes first in /api/plans.",
+        "planui/sidebar.mjs groupByFolder: no code change; it already keeps the order it gets, so the folder holding the newest plan comes first and each folder lists its plans newest first.",
+        "planui/sidebar.test.mjs: a test with plans in two folders checks that the folders and the plans inside them show in the order they arrive."
+      ],
+      "warnings": [
+        "Setting a status, in the page or by Claude, changes the file, so that plan jumps to the top of its folder and its folder can jump to the top of the sidebar."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "The open plan in the sidebar stands out clearly, filled like the active filter chip, and its mini progress bar stays visible",
+      "files": [
+        "planui/styles.css"
+      ],
+      "changes": [
+        "planui/styles.css .plan-link.open: background the text colour and colour the shell colour, in place of the faint selection colour; since the sidebar always uses the dark roles, that is white with black text in every theme.",
+        "planui/styles.css .plan-link.open .badge: inverted, shell colour background with text-colour text.",
+        "planui/styles.css .plan-link.open .plan-meta: its count and mini progress bar use the shell colour for text and a shell-coloured track, so the bar's colours stay readable on the filled row.",
+        "planui/styles.css .plan-link.open .plan-meta .progress: add box-shadow 0 0 0 1px var(--shell), a thin dark ring that follows the rounded ends, so a bar of only light grey not started parts still shows on the white pill.",
+        "planui/styles.css .plan-link.open:hover: keeps the filled look instead of the hover grey."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "The page uses only two fonts, the system sans-serif and DM Mono: titles use the sans-serif at a smaller size, and the condensed title font is removed",
+      "files": [
+        "planui/design.css",
+        "planui/styles.css",
+        "planui/server.mjs",
+        "planui/fonts/barlow-condensed-600.woff2",
+        "planui/fonts/OFL.txt",
+        "README.md"
+      ],
+      "changes": [
+        "planui/design.css: remove the Barlow Condensed @font-face and the --font-display token. .title uses --font-body at weight 650, in normal case (no uppercase), with letter-spacing -0.01em.",
+        "planui/styles.css: .hero-title 22px (20px on phones); the sidebar brand title 18px; the legend title 20px; empty-state titles 26px; .md h2 uses the body font at 22px in normal case.",
+        "planui/fonts/barlow-condensed-600.woff2: delete the file.",
+        "planui/fonts/OFL.txt: keep only the DM Mono copyright line and the licence text.",
+        "planui/server.mjs PAGE_FILES: drop fonts/barlow-condensed-600.woff2.",
+        "README.md: if the README names the fonts, say the page uses the system sans-serif and DM Mono only."
+      ],
+      "warnings": [
+        "Titles change from uppercase condensed to normal case, matching the caption's font."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "The sidebar always shows a real count, such as 4/17, never NaN/17",
+      "files": [
+        "planui/sidebar.mjs",
+        "planui/sidebar.test.mjs"
+      ],
+      "changes": [
+        "planui/sidebar.mjs: new progressText(summary): finished is the verified count plus the verified human skipped count, each read with ?? 0 so a missing status counts as 0; total is the sum of all counts; returns text like 4/17. planLink uses it.",
+        "New planui/sidebar.test.mjs (node:test): progressText gives 4/17 for a normal summary, and 0/3 for a summary that lacks the verified human skipped key."
+      ],
+      "warnings": [
+        "The NaN came from a plans server started before the skipped rename: it still counts the old name. Restart specflow ui after updating, since the server and the page must be the same version."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "The legend opens on tabs for keys, statuses and the README, reads easily, has properly rounded corners, and shows one column on small screens",
+      "files": [
+        "planui/shortcuts.mjs",
+        "planui/markdown.mjs",
+        "planui/markdown.test.mjs",
+        "planui/server.mjs",
+        "planui/server.test.mjs",
+        "planui/design.css",
+        "planui/styles.css",
+        "planui/design.html",
+        "README.md"
+      ],
+      "changes": [
+        "planui/shortcuts.mjs renderLegend(dialog, tab): a header with the title and the close button, then three tabs, Keys, Statuses and README (role tablist, tab and tabpanel; arrow keys switch tabs), and one panel at a time. The ? key and the ? button open the Keys tab; the page remembers the last tab while it stays open.",
+        "planui/shortcuts.mjs README tab: on first open, fetch /api/readme and show it with renderMarkdown; while loading it says Loading the guide…, and when there is none it says No README found.",
+        "planui/shortcuts.mjs SET_BY: verified not human verified reads /verify <target branch>, the command that sets it with the branch you compare against, in place of /verify checked.",
+        "New planui/markdown.mjs: parseMarkdown(text) turns the README into a list of blocks (headings, paragraphs, bullet and numbered lists, tables, fenced code) with inline code, bold and links; renderMarkdown(text) builds them with el(), so text always goes in as text, never as HTML. Links open only for http, https and # targets; outside links open in a new tab with rel noopener.",
+        "New planui/markdown.test.mjs (node:test): parseMarkdown handles each block type, inline code, bold and links, and drops a javascript: link to plain text.",
+        "planui/server.mjs GET /api/readme: the project's README-specflow.md (what npx specflow installs) when it exists, otherwise the package's own README.md next to planui/, as text/plain; 404 when neither exists. Add markdown.mjs to PAGE_FILES.",
+        "planui/server.test.mjs: /api/readme returns README-specflow.md from the project folder, and falls back to the package README.",
+        "planui/design.css .modal: a fixed height of 85vh and width min(860px, 100vw - 32px); the dialog itself does not scroll (overflow hidden) so its rounded corners stay clean, and only the panel under the tabs scrolls, with inner padding so the scrollbar sits inside the curve. The dialog shows no focus ring of its own; focus starts on the active tab.",
+        "planui/design.css .tabs: a pill-shaped tab bar like the theme switch, the active tab filled, with a visible keyboard focus ring.",
+        "planui/styles.css legend panels: Keys and Statuses as single lists that wrap (each row a key or pill and its text on one line, the text wrapping under itself); README text at 15px with a 70 character line, clear heading sizes, tables that scroll sideways inside the panel, and code blocks on the sunken colour. Nothing ever shows in two columns on screens under 720px.",
+        "planui/design.html: show the tab bar.",
+        "README.md: the ? legend has Keys, Statuses and README tabs."
+      ],
+      "warnings": [
+        "The Markdown reader covers what the README uses (headings, lists, tables, code, bold, links), not all of Markdown; anything else shows as plain text."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "When /plan adds an item, it goes at the top of the items list, so new work shows first",
+      "files": [
+        ".claude/skills/plan/SKILL.md",
+        "README.md"
+      ],
+      "changes": [
+        ".claude/skills/plan/SKILL.md step 2, existing ticket: new items go at the top of the items list, in the order written; existing items keep their order.",
+        "README.md /plan row: new items are added at the top of the plan."
+      ],
+      "warnings": [
+        "The plan file then reads newest first, not in build order."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "Each status has a deep fill for pills and a bright mark for progress bars and dots, the same in light and dark, every mark clearly different from the others, and verified human skipped gets its own brown",
+      "files": [
+        "planui/design.css",
+        "planui/design.test.mjs",
+        "planui/styles.css",
+        "planui/design.html",
+        "README.md"
+      ],
+      "changes": [
+        "planui/design.css: each s- class sets two colours: --c, the deep fill with white text (as now), and --m, the bright mark. Marks are bright standard colours, the same in both themes: not started #D1D1D6, todo #007AFF, doing #FF9500, done #AF52DE, verified not human verified #30B0C7, verified #34C759, verified human skipped brown #A2845E, blocked #FF3B30.",
+        "planui/design.css verified human skipped fill: deep brown #7F6545 in place of gray, with white text.",
+        "planui/design.css: .progress .segment, .chip .dot and .menu-item .dot use --m; .pill, .select, coloured .btn and .mark keep --c.",
+        "planui/design.test.mjs: every pair of marks is at least 15 apart in OKLab colour distance (times 100), and white on every fill still passes the WCAG and APCA checks.",
+        "planui/design.html: show the marks next to the pills.",
+        "README.md colour table: the mark colour names, and brown for verified human skipped."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "The status verified (not human-verified) is renamed verified not human verified everywhere",
+      "files": [
+        "CLAUDE.md",
+        ".claude/scripts/validate_plan.py",
+        ".claude/skills/verify/SKILL.md",
+        "tests/workflow/test_hooks.py",
+        "tests/workflow/test_validate_plan.py",
+        "planui/plan.mjs",
+        "planui/plan.test.mjs",
+        "planui/dom.mjs",
+        "planui/shortcuts.mjs",
+        "planui/design.css",
+        "planui/design.html",
+        "README.md"
+      ],
+      "changes": [
+        ".claude/scripts/validate_plan.py CLAUDE_VERIFIED: the value becomes verified not human verified. convert_plans.py keeps reading the old Markdown name and writes the constant.",
+        "CLAUDE.md and .claude/skills/verify/SKILL.md: use verified not human verified wherever the old name appears.",
+        "tests/workflow test_hooks.py and test_validate_plan.py: use the new name.",
+        "planui/plan.mjs STATUSES and allowedMoves: the new name.",
+        "planui/plan.test.mjs: the new name.",
+        "planui/dom.mjs statusInfo: drop the special case for the old name; every space becomes a dash, so the class is s-verified-not-human-verified.",
+        "planui/shortcuts.mjs SET_BY, planui/design.css (the --s-verified-claude token and .s-verified-claude class become --s-verified-not-human-verified and .s-verified-not-human-verified) and planui/design.html: the new name.",
+        "README.md: the new name in the statuses section, the colour table and the dropdown moves."
+      ],
+      "warnings": [
+        "Plans in other projects that still use the old name fail the plan check until it is renamed in them; no ticket in this repo uses it as a status."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "A plan's title is one very short sentence that says what the change does, not the branch name, and the header shows it at a modest size",
+      "files": [
+        ".claude/skills/plan/SKILL.md",
+        ".claude/skills/plan/plan-template.json",
+        "planui/styles.css"
+      ],
+      "changes": [
+        ".claude/skills/plan/SKILL.md step 4: the title is one very short sentence, at most 60 characters, that says what the change does, never just the branch name; the goal is one sentence and becomes the caption.",
+        ".claude/skills/plan/plan-template.json title: <short sentence on what the change does>, short enough that the template itself passes the 60 character check.",
+        "planui/styles.css .hero-title: a modest size, set by the two-font item (22px on wide screens and 20px on phones)."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "npx specflow ui and bunx specflow ui start the plans server in the current folder, and bun run planui does the same in this repo",
+      "files": [
+        "bin/specflow.js",
+        "package.json",
+        "planui/server.mjs",
+        "tests/workflow/test_specflow.py"
+      ],
+      "changes": [
+        "bin/specflow.js main: when the only argument is ui, load ../planui/server.mjs with a dynamic import and call start(process.cwd()). Update the usage line and the header comment to name ui.",
+        "planui/server.mjs start(root): use only node: modules (http, fs, path, child_process) so Node 18+ and Bun both run it. Listen on 127.0.0.1 only.",
+        "planui/server.mjs port: PORT from the environment if set, otherwise 4600; when the port is busy, try the next one, up to 20 tries.",
+        "planui/server.mjs start: print the link, for example http://localhost:4600/?plan=feature/login.json for the current branch, or without plan when the branch has no plan. Nothing opens the browser.",
+        "package.json: add planui/ to files, and the script planui: bun bin/specflow.js ui.",
+        "bin/specflow.js install: unchanged, so planui/ is never copied into the user's project.",
+        "test_specflow.py: the packed package contains planui/server.mjs, and specflow ui run in an empty folder prints a localhost link; the test stops the server after the first line."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "The status rules (which moves the user may make, and how a change is saved) live in one file that the server and the page share, with node:test tests in CI",
+      "files": [
+        "planui/plan.mjs",
+        "planui/plan.test.mjs",
+        ".github/workflows/test.yml"
+      ],
+      "changes": [
+        "planui/plan.mjs STATUSES: the 8 statuses in workflow order, each with a label and an icon character.",
+        "planui/plan.mjs allowedMoves(item): not started can go to todo or skipped; todo to skipped, or back to not started (undo); blocked to skipped; done and verified (not human-verified) to verified; verified back to done (undo, so /verify checks it again); skipped back to not started, or to blocked when the item has questions; doing gets nothing while Claude works on it.",
+        "planui/plan.mjs applyChanges(text, changes): each change is index, text, from and to. Parse the file text, check each item at that index still has the same text and the from status and that the move is allowed, then set only status. Return the new text with a 2-space indent and a final newline, or a conflict naming the first item that differs.",
+        "planui/plan.mjs summary(plan): the number of items per status.",
+        "planui/plan.mjs has no node: imports, so the browser loads the same file as a module.",
+        "planui/plan.test.mjs (node:test and node:assert): every allowed and refused move, a conflict when the text or status changed, emoji kept, only status lines differ in the new text, and summary counts.",
+        ".github/workflows/test.yml: add a step after the Python tests: node --test planui/."
+      ],
+      "warnings": [
+        "Undo moves back to not started, done and blocked go beyond the three statuses the user owns (todo, verified, skipped); they only reverse the user's own change, so a mistake is never stuck."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "Every status shows its exact name from the plan files, such as verified (not human-verified), in pills, dropdowns, filters, the bulk bar and messages",
+      "files": [
+        "planui/plan.mjs",
+        "planui/plan.test.mjs"
+      ],
+      "changes": [
+        "planui/plan.mjs STATUSES: each label is the exact status name: Not started becomes not started, Todo becomes todo, Verified by Claude becomes verified (not human-verified), and so on.",
+        "planui/plan.test.mjs: a test that every label equals its status name."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "The server lists the plans with their progress and the current branch, returns a plan, and saves status changes to the file only when the file hasn't changed underneath",
+      "files": [
+        "planui/server.mjs",
+        "planui/server.test.mjs"
+      ],
+      "changes": [
+        "planui/server.mjs GET /, /app.mjs, /plan.mjs, /styles.css and the other page files: serve the files from planui/ with the right content type; anything else is 404.",
+        "planui/server.mjs GET /api/plans: every tickets/**/*.json path (skipping names that start with an underscore, as validate_plan.py does) with its summary, the current branch from git branch --show-current, and hasTickets false when there is no tickets/ folder.",
+        "planui/server.mjs GET /api/plan?path=: the file text; 400 for a path outside tickets/ or not ending in .json, 404 when missing.",
+        "planui/server.mjs POST /api/status: body is path and changes; run applyChanges on the current file text, write the result on success, return 409 with the conflict otherwise.",
+        "planui/server.mjs handle: answer 403 to any request whose Host header is not localhost or 127.0.0.1 with the port the server listens on (req.socket.localPort), so a page on another site can't read plans through DNS rebinding.",
+        "planui/server.mjs POST /api/status: answer 415 unless the Content-Type is application/json, so another site can't send a status change without the browser's cross-site check.",
+        "planui/server.test.mjs (node:test): start the server on a free port in a temporary folder and check the list, a read, a save that changes only status, a 409 conflict, a path outside tickets/ refused, a foreign Host header refused with 403, and a text/plain POST refused with 415."
+      ],
+      "warnings": [
+        "If the user saves while Claude is editing the same plan, Claude's next edit fails once and it re-reads the file; the conflict check means nothing is lost."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "A sidebar lists every plan with its progress, marks the current branch's plan, and the plan query parameter in the URL decides which plan is open",
+      "files": [
+        "planui/index.html",
+        "planui/app.mjs",
+        "planui/sidebar.mjs"
+      ],
+      "changes": [
+        "planui/index.html: the page shell titled Specflow Plans, with the sidebar and main areas, loading styles.css and app.mjs as a module. No libraries.",
+        "planui/app.mjs: read the plan query parameter on load; without it, open the current branch's plan. Poll /api/plans and the open plan every second and re-render only when the text changed, keeping open cards, selection and filter as they were.",
+        "planui/sidebar.mjs renderSidebar: plans grouped by folder (feature/, fix/ and so on), each with its name, a thin segmented progress bar from summary and a Current branch badge.",
+        "planui/sidebar.mjs planLink: next to the progress bar, how many items are verified or skipped out of all items, for example 4/8.",
+        "planui/sidebar.mjs: clicking a plan updates the parameter with history.pushState; back and forward work. Under 720px wide the sidebar folds behind a menu button."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "A layered CSS design system (named roles, motion, small shadows, then components) gives calm neutral surfaces, deep status colours with white text that read clearly, a light selection colour, progress bars without gaps, and a contrast test that catches hard-to-read colours",
+      "files": [
+        "planui/design.css",
+        "planui/design.test.mjs"
+      ],
+      "changes": [
+        "planui/design.css layer one, roles: shell, surface, raised, sunken, text, muted, line, edge, focus, selection, hero and on-fill, each set for light and for dark (data-theme and the system setting, as now). Components use only roles; the role values are neutral system grays and increased-contrast colours as hex.",
+        "planui/design.css status fills, the same in both themes, with white text (on-fill): todo blue #0040DD, doing orange #C93400, done purple #8944AB, verified not human verified teal #007D8F, verified green #1E7F36, verified human skipped brown #7f6545, blocked red #D70015; not started stays a gray outline.",
+        "planui/design.css hero: a neutral gray, #E5E5EA in light and #2C2C2E in dark, with the normal text colour; no yellow anywhere.",
+        "planui/design.css selection: light blue #E8F1FF in light and #1A2C42 in dark, with the normal text colour. The hovered or focused row of the status menu uses it, so the row's coloured dot stays visible.",
+        "planui/design.css muted text: dark enough to read, about #545458 in light and #C7C7CC in dark.",
+        "planui/design.css layer two, motion: --dur-fast 120ms, --dur 180ms, --dur-slow 260ms, --ease (a quick ease out) and --ease-pop (a small overshoot). Under prefers-reduced-motion: reduce, all durations become 0 and animations are off.",
+        "planui/design.css layer three, elevation: only two small shadows, --shadow-1 (0 1px 2px) and --shadow-2 (0 2px 6px), both light; the menu, legend and toast use a thin line border plus --shadow-2, and the glass bars follow the glass items. The hard offset shadows go.",
+        "planui/design.css components keep their sizes, radius and fonts; .pill, .select and coloured .btn use the status fill with on-fill text and no outline.",
+        "planui/design.css .progress: no gap between the parts and no rounding on their inner ends, so each part meets the next at a straight vertical edge; only the bar's two outer ends stay rounded (the bar clips its parts).",
+        "planui/design.test.mjs: add an APCA contrast helper next to the WCAG one. Check in both themes: white on every status fill reaches WCAG 4.5:1 and APCA Lc 75; text on every surface, the hero and the selection reaches Lc 75; muted text reaches Lc 60; edge and focus reach WCAG 3:1 on every surface."
+      ],
+      "warnings": [
+        "The deeper fills look less neon than the current ones, but they are clearly coloured and easy to read."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "A theme switch at the top right offers system, light and dark, and remembers the choice in this browser",
+      "files": [
+        "planui/topbar.mjs",
+        "planui/index.html",
+        "planui/app.mjs",
+        "planui/styles.css",
+        "planui/server.mjs"
+      ],
+      "changes": [
+        "New planui/topbar.mjs renderTopbar: a bar at the top of the content, holding on the right a .segmented switch with three buttons (system, light, dark, each with an icon and its name, the active one filled) and a round ? button (.btn-icon) that opens the legend.",
+        "planui/topbar.mjs applyTheme(choice): set document.documentElement.dataset.theme to system, light or dark, and save it in localStorage under planui-theme inside try/catch; on load read it back the same way, falling back to system.",
+        "planui/index.html: a header element for the top bar inside .content; the mobile menu button moves into it, on the left.",
+        "planui/app.mjs: call applyTheme with the saved choice before the first render, and render the top bar.",
+        "planui/styles.css: top bar layout only: menu button left, switch and ? button right, sticky at the top with the shell background.",
+        "planui/server.mjs PAGE_FILES: add topbar.mjs."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "Plans get an optional short title: /plan writes it, the plan checker accepts it, and older plans without one stay valid",
+      "files": [
+        ".claude/skills/plan/plan-template.json",
+        ".claude/skills/plan/SKILL.md",
+        ".claude/scripts/validate_plan.py",
+        "tests/workflow/test_validate_plan.py"
+      ],
+      "changes": [
+        ".claude/skills/plan/plan-template.json: add a title field before goal, a placeholder for one very short sentence on what the change does.",
+        ".claude/skills/plan/SKILL.md step 4: the title is one very short sentence; the goal is one sentence and becomes the caption. Step 2 for an existing ticket: add a title when the plan has none.",
+        ".claude/scripts/validate_plan.py PLAN_FIELDS: add title. In validate, when title is present it must be a non-empty string of at most 60 characters without backticks; a plan without a title stays valid. Mention the optional title in the docstring.",
+        "tests/workflow/test_validate_plan.py: a plan with a title is valid, a plan without one is valid, and an empty title, a non-string title or one with backticks is an error."
+      ],
+      "warnings": [
+        "These files sit in .claude/, which the hooks protect; /build can edit them only because hooks are off in your settings.local.json. Turn the hooks back on afterwards."
+      ],
+      "out_of_scope": [
+        "Showing the title in the sidebar or using it as the PR title in pr_link.py."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "Each plan opens with a calm neutral header card: the plan's title, or its file name when it has none, and the goal as a caption across the full card width, with even padding",
+      "files": [
+        "planui/styles.css"
+      ],
+      "changes": [
+        "planui/styles.css .hero: the hero role colour with the normal text colour, a thin border in the line colour, and the same 32px padding on every side (24px on phones).",
+        "planui/styles.css .hero-caption: no max-width, so the caption fills the card; 12px above it and 24px below it before the progress bar.",
+        "planui/styles.css .hero-progress: the not started part uses the muted colour, since the card is no longer yellow."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "The sidebar and plan page are built only from the design system and fill the window with no outer frame, with filter chips, real buttons, and item cards that have an obvious status dropdown and an obvious Details toggle whose opened area stands out",
+      "files": [
+        "planui/plan-view.mjs",
+        "planui/styles.css"
+      ],
+      "changes": [
+        "planui/plan-view.mjs renderPlan: under the header card, filter chips (.chip) with counts (All plus each status that has items), a select all checkbox, and Expand all and Collapse all as .btn-ghost buttons.",
+        "planui/plan-view.mjs card (.card): the header row holds the checkbox, the status dropdown (.select colored by status), the item text, small mono counts (files, changes, and a mark for questions or warnings) and, on the right, a round Details button (.btn-icon) with a chevron that turns when open.",
+        "planui/plan-view.mjs card: clicking anywhere on the header row except the checkbox and the dropdown opens or closes the card; the row shows a hover background and a pointer cursor.",
+        "planui/plan-view.mjs opened area (.panel): a sunken panel inside the card under the header row; it holds the changes as a numbered list, the files as mono chips, and questions, warnings and out of scope as colored notes.",
+        "planui/plan-view.mjs: all plan text goes in with textContent, never innerHTML, and an item whose status changed since the last poll flashes briefly.",
+        "planui/styles.css: remove the old button, pill, chip, card, banner and toast styles that design.css now covers.",
+        "planui/styles.css: page layout only, from design system roles and no raw colours: the sidebar flush on the left and the content filling the rest; the open plan in the sidebar styled by the open plan item; the cards list with even borders on all sides.",
+        "planui/plan-view.mjs card: add a selected class to ticked cards, and planui/styles.css gives them a blue border."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "The user changes statuses from a styled dropdown on each item, or selects many items and moves them all with one click on a Move N to status button, and the selection clears after every move",
+      "files": [
+        "planui/status-menu.mjs",
+        "planui/plan-view.mjs",
+        "planui/app.mjs"
+      ],
+      "changes": [
+        "planui/status-menu.mjs statusSelect(item): replace the native select with a button styled as the coloured status pill (aria-haspopup listbox, a chevron) that opens a .menu list under it. Each row shows the target status in its colour with its icon and exact name; undo moves read Undo: back to <status>. Doing shows a plain pill with a hint that Claude is working on it.",
+        "planui/status-menu.mjs menu: arrow keys move between rows, Enter picks, Escape or a click outside closes and gives focus back to the button; only one menu is open at a time.",
+        "planui/app.mjs render: while a menu is open, skip re-rendering on a poll and render once it closes, so a live update never shuts the menu under the mouse.",
+        "planui/plan-view.mjs: a select all checkbox that selects the items under the current filter, and shift-click on a checkbox selects the range.",
+        "planui/status-menu.mjs renderBulkBar: a bar fixed at the bottom while items are selected: N selected, then one button per status that at least one selected item may move to, in workflow order, filled with its status colour and reading Move 3 → ● todo (the number is how many of the selected items will move); then Clear. One click applies it. Escape clears the selection.",
+        "planui/status-menu.mjs: one POST /api/status per action; a bulk change sends only the items that allow the move.",
+        "planui/status-menu.mjs toast: a small message for 3 seconds, for example 3 moved to todo, 2 left (not allowed). On a 409 the page reloads the plan and the toast says the plan changed, try again.",
+        "planui/app.mjs changeStatuses: after a successful move, clear state.selected and the bulk bar. When the move empties the active filter, the filter switches to the status the items moved to, so they stay in view; when the filter empties because Claude moved its items, it switches to All."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "Keyboard shortcuts within reach of the left hand select, open and filter cards, switch plans, and undo the last move with Ctrl+Z, and pressing ? or the ? button opens a legend of the keys and status colours",
+      "files": [
+        "planui/shortcuts.mjs",
+        "planui/shortcuts.test.mjs",
+        "planui/plan.mjs",
+        "planui/plan.test.mjs",
+        "planui/app.mjs",
+        "planui/plan-view.mjs",
+        "planui/index.html",
+        "planui/styles.css",
+        "planui/server.mjs"
+      ],
+      "changes": [
+        "New planui/shortcuts.mjs KEYS: one list of key, label and action name, used by both the key handler and the legend, so they never disagree.",
+        "planui/shortcuts.mjs keyAction(event): the action for a key press, or null. Ignore presses while a status menu or the legend is open (except Escape), and while focus is in a form field. Keys: S ticks or unticks the current card; Shift+S ticks every card from the last ticked one to the current card; A ticks all visible cards; Escape clears the selection; E opens or closes the current card; Shift+E opens all, or closes all when all are open; D opens the current card's status menu; 1 shows all, and 2 to 5 pick the filter chips in the order shown; Q and W open the previous and next plan in the sidebar; G opens the current branch's plan; B jumps to the next blocked card and opens it; Ctrl+Z (or Meta+Z) undoes the last move; ? opens the legend.",
+        "planui/app.mjs current card: the card under the mouse (mouseover on .item) or the one holding keyboard focus (focusin); it gets a soft .current highlight so the user sees which card a key will act on. Keys that need a current card do nothing without one.",
+        "planui/app.mjs keydown: call keyAction and run the matching action through the existing actions (select, selectAll, toggleOpen, setAllOpen, setFilter, openPlan), calling preventDefault only when a key was used.",
+        "planui/plan.mjs undoChanges(changes, plan): turn the last move's changes around (from becomes to) and keep only the ones the item's current status still allows; for example verified back to verified (not human-verified) is not allowed, so that item goes back to done instead.",
+        "planui/app.mjs undo: keep the last successful move (its changes) in state.lastMove; Ctrl+Z or Meta+Z posts undoChanges for it, clears it, and the toast says how many moved back; with nothing to undo the toast says Nothing to undo. The move toast ends with Ctrl+Z to undo.",
+        "planui/shortcuts.mjs renderLegend: the content of a native dialog (.modal) with two parts: Keys, each key as a .kbd with what it does; and Statuses, each status as its coloured pill with who sets it (/plan, you, /build, /verify). A close button; Escape and a click on the backdrop close it too.",
+        "planui/index.html: an empty dialog element with id legend. The ? key and the top bar's ? button call showModal on it.",
+        "New planui/shortcuts.test.mjs (node:test): keyAction for each key, with Shift and with Ctrl or Meta, and null while focus is in a form field or a menu is open.",
+        "planui/plan.test.mjs: undoChanges turns moves around, drops moves no longer allowed, and maps verified back to done.",
+        "planui/styles.css: the .current card highlight and the legend layout only, from design system tokens.",
+        "planui/server.mjs PAGE_FILES: add shortcuts.mjs."
+      ],
+      "warnings": [
+        "On AZERTY and other layouts the letters keep their meaning but sit in other places, for example A and Q swap.",
+        "A key acts on the card under the resting mouse; the .current highlight shows which one, so a wrong card is easy to spot."
+      ],
+      "out_of_scope": [
+        "More than one level of undo, and redo."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "With the all filter, cards are grouped by status in order of importance (not started, blocked, todo, doing, done, verified (not human-verified), verified, skipped), and the filter chips, progress bars, legend and bulk bar buttons use the same order",
+      "files": [
+        "planui/plan.mjs",
+        "planui/plan.test.mjs",
+        "planui/app.mjs"
+      ],
+      "changes": [
+        "planui/plan.mjs STATUSES: reorder to not started, blocked, todo, doing, done, verified (not human-verified), verified, skipped, in place of the workflow order. The filter chips, progress bars, legend and bulk bar buttons all read this list, so they follow without other changes.",
+        "planui/plan.mjs: new statusRank(status), the status's position in STATUSES, with unknown statuses last.",
+        "planui/app.mjs visibleIndexes: when the filter is all, sort the item indexes by statusRank, keeping the plan's own order within one status (a stable sort). A single-status filter keeps the plan's order.",
+        "planui/app.mjs: shift-click ranges, Shift+S, select all and the B key already use visibleIndexes, so they follow the order on screen.",
+        "planui/plan.test.mjs: STATUSES is in the new order, and statusRank puts unknown statuses last."
+      ],
+      "warnings": [
+        "When Claude or the user changes a status, that card jumps to its new group; ticks and open cards follow the item, not its place."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "The page moves quickly and playfully: menus, the legend, the bulk bar and toasts slide or fade in, card details slide open and closed, ticks and status changes pop, and cards glide fast to their new group",
+      "files": [
+        "planui/design.css",
+        "planui/styles.css",
+        "planui/plan-view.mjs",
+        "planui/app.mjs"
+      ],
+      "changes": [
+        "planui/design.css keyframes using the motion tokens: menu-in (fade and scale from 0.96, from the top left), modal-in and a backdrop fade, bulk-in (slide up 12px with --ease-pop), toast-in, and pop (scale up to 1.12 and back).",
+        "planui/styles.css: .menu, .modal[open], .bulk and .toast play their keyframe when they appear; buttons, chips and pills keep the quick hover lift.",
+        "planui/plan-view.mjs card: the details sit in a .reveal wrapper (a one-row grid); the card gets an opening class when its text is in state.justOpened and a closing class when it is in state.closing. The checkbox gets a pop class when its text is in state.justTicked, and a flashed card's status pill pops.",
+        "planui/styles.css: .opening .reveal animates grid-template-rows from 0fr to 1fr and .closing .reveal the other way, over --dur with --ease.",
+        "planui/app.mjs toggleOpen and setAllOpen: opening adds the texts to state.justOpened, which render clears afterwards like flash; closing adds them to state.closing, renders, and after --dur (180ms) removes them from open and closing and renders again.",
+        "planui/app.mjs select and selectAll: newly ticked texts go in state.justTicked, cleared after render.",
+        "planui/app.mjs glide: when a status change from the file or the user moves cards, render notes each card's top before replacing the cards and, after, animates each moved card from its old place to its new one with element.animate over 180ms with a quick ease. Filter and plan changes don't glide.",
+        "planui/app.mjs: when matchMedia prefers-reduced-motion is reduce, skip the glide and the closing wait."
+      ],
+      "warnings": [
+        "planui/app.mjs grows by about 40 lines, to about 380 of its 500-line limit."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "A small design page at /design shows every colour role and component in light and dark, so the design system can be checked before and after changes",
+      "files": [
+        "planui/design.html",
+        "planui/server.mjs",
+        "planui/server.test.mjs"
+      ],
+      "changes": [
+        "New planui/design.html: loads design.css and shows the colour roles as named swatches, each status pill and button, chips, the theme switch, keys, a checkbox (ticked and not), an open status menu, a card with a panel, a banner, a toast and a progress bar. Three buttons set data-theme to system, light or dark.",
+        "planui/server.mjs: add design.html to PAGE_FILES and answer GET /design with it.",
+        "planui/server.test.mjs: GET /design answers 200 with text/html."
+      ]
+    },
+    {
+      "status": "verified",
+      "text": "When there is no tickets folder, the branch has no plan yet, a plan can't be read, or the server stops answering, the page says so and tells the user what to do next",
+      "files": [
+        "planui/app.mjs"
+      ],
+      "changes": [
+        "planui/app.mjs no tickets folder: a centered message: No tickets/ folder here. Run npx specflow in your project first, then start the UI there.",
+        "planui/app.mjs no plan for the branch: This branch has no plan yet, naming the branch and the file tickets/<branch>.json, with three short steps: talk the change through with Claude, run /plan, set the items you approve to todo and run /build. The sidebar still opens other plans.",
+        "planui/app.mjs plan not valid JSON or without an items list: a banner with the file path and the advice to run python3 .claude/scripts/validate_plan.py; the last good version stays on screen, since Claude may be mid-write.",
+        "planui/app.mjs server unreachable: when polling fails, a banner says Can't reach the plans server. Is specflow ui still running?; it goes away as soon as the server answers again."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "The skipped status is renamed verified human skipped everywhere: Claude verified the item, the user skipped the hand test, and the GitHub check still passes",
+      "files": [
+        "CLAUDE.md",
+        ".claude/scripts/validate_plan.py",
+        ".claude/hooks/workflow_policy.py",
+        ".claude/skills/plan/SKILL.md",
+        ".claude/skills/verify/SKILL.md",
+        "tests/workflow/test_validate_plan.py",
+        "tests/workflow/test_precheck.py",
+        "tests/workflow/test_convert_plans.py",
+        "tests/workflow/test_hooks.py",
+        "planui/plan.mjs",
+        "planui/plan.test.mjs",
+        "planui/dom.mjs",
+        "planui/sidebar.mjs",
+        "planui/shortcuts.mjs",
+        "planui/design.css",
+        "planui/styles.css",
+        "README.md"
+      ],
+      "changes": [
+        ".claude/scripts/validate_plan.py SKIPPED: the value becomes verified human skipped; FINISHED stays verified and SKIPPED, so the GitHub check passes on both. Reword the docstring and comments to the new meaning.",
+        "CLAUDE.md Item statuses: replace skipped with verified human skipped: Claude verified it and the user skipped the hand test; only the user sets it, from verified not human verified; the GitHub check passes when every item is verified or verified human skipped; an item that won't be built is removed by re-running /plan.",
+        ".claude/skills/plan/SKILL.md: the list of statuses /plan never sets names verified human skipped instead of skipped.",
+        ".claude/skills/verify/SKILL.md: plan mode lists blocked and not started items as not built; verified human skipped items count as verified by Claude.",
+        ".claude/hooks/workflow_policy.py: the comment on the statuses only the user sets names verified human skipped.",
+        "tests/workflow test_validate_plan.py, test_precheck.py, test_convert_plans.py and test_hooks.py: use verified human skipped wherever they use skipped as a status.",
+        "planui/plan.mjs STATUSES: the skipped entry becomes name and label verified human skipped with the icon », still last in the order.",
+        "planui/plan.mjs allowedMoves: verified not human verified can go to verified or verified human skipped; verified human skipped goes back to verified not human verified as its undo; not started now offers only todo, and blocked offers no move (re-run /plan to answer or remove it).",
+        "planui/plan.test.mjs: the allowed moves, undo and order tests follow the new name and rules.",
+        "planui/dom.mjs statusInfo: replace every space in the name, not just the first, so verified human skipped gives the class s-verified-human-skipped.",
+        "planui/sidebar.mjs planLink: count verified and verified human skipped as finished.",
+        "planui/shortcuts.mjs SET_BY: verified human skipped reads you skip the hand test.",
+        "planui/design.css: rename the --s-skipped token and the .s-skipped class to --s-verified-human-skipped and .s-verified-human-skipped; remove the line-through on its pill.",
+        "planui/styles.css: remove the line-through and muted text on these items' text, since they are finished, not dropped; out of scope notes keep their colour from the same token.",
+        "README.md: the statuses table and the plans UI section use verified human skipped and explain it; dropping an item is done by re-running /plan."
+      ],
+      "warnings": [
+        "Plans in other projects that still use skipped fail the plan check after this change until the status is renamed in them; no ticket in this repo uses it."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "The README explains how to start the plans UI, the plan title, the colours and status choices, the theme switch and the keyboard shortcuts",
+      "files": [
+        "README.md"
+      ],
+      "changes": [
+        "README.md Plans UI section: run npx specflow ui or bunx specflow ui in your project, open the printed link, set PORT to choose the port, which statuses you can set (todo, verified, verified human skipped, plus undo), the styled dropdown, the Move N to status buttons for selected items, the theme switch (system, light, dark), and bun run planui for working on the UI in this repo.",
+        "README.md colour table, in the importance order: not started gray outline, blocked red, todo blue, doing orange, done purple, verified (not human-verified) teal, verified green, verified human skipped gray, with who sets each; these are deep colours with white text.",
+        "README.md keys table: the same keys as the legend, and a note that ? opens it.",
+        "README.md /plan row in the commands table: writes a short title, a goal, and items.",
+        "README.md: keep specflow ui in the commands table near the install and uninstall lines.",
+        "README.md: with the all filter, cards are grouped by status in that same order.",
+        "README.md: working on the UI, open /design to see every colour and component in light and dark."
+      ]
+    }
+  ]
+}

@@ -34,7 +34,7 @@ class PrecheckTest(HookTest):
 
     def test_build_needs_a_todo_item(self):
         self.assertIn("no plan", self.refused("build"))
-        for status in ["not started", "blocked", "done", "verified", "skipped"]:
+        for status in ["not started", "blocked", "done", "verified", "verified human skipped"]:
             self.put(PLAN, plan_text(status))
             self.assertIn("no item is todo", self.refused("build"), status)
         for status in ["todo", "doing"]:

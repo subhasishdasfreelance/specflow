@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Specflow Plans</title>
+  <link rel="icon" type="image/svg+xml" href="/logo/specflow-logo-dark.svg">
+  <link rel="stylesheet" href="/design.css">
+  <link rel="stylesheet" href="/glass.css">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+  <div class="layout">
+    <aside id="sidebar" class="sidebar"></aside>
+    <div class="content">
+      <header class="topbar glass at-top">
+        <button id="menu" class="btn-ghost menu-button" type="button">☰ Plans</button>
+        <div id="topbar-tools" class="topbar-tools"></div>
+      </header>
+      <main id="main"></main>
+    </div>
+  </div>
+  <div id="bulk" class="bulk glass" role="toolbar" aria-label="Move ticked cards" hidden></div>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <dialog id="legend" class="modal" aria-labelledby="legend-title"></dialog>
+</body>
+</html>

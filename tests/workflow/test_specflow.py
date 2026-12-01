@@ -163,7 +163,15 @@ class SpecflowTest(unittest.TestCase):
     def test_unknown_argument_shows_usage(self):
         result = self.run_specflow("main")
         self.assertEqual(result.returncode, 1)
-        self.assertIn("Usage: specflow [--uninstall]", result.stderr)
+        self.assertIn("Usage: specflow [ui | --uninstall]", result.stderr)
+
+    def test_ui_starts_from_the_package(self):
+        self.assertTrue((self.packed / "package" / "planui" / "server.mjs").is_file())
+        server = subprocess.Popen([self.node, str(self.bin), "ui"], cwd=self.project,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8")
+        self.addCleanup(server.wait)
+        self.addCleanup(server.kill)
+        self.assertRegex(server.stdout.readline(), r"^Plans UI: http://localhost:\d+/$")
 
 
 if __name__ == "__main__":

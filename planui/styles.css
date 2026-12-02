@@ -85,8 +85,7 @@ main { max-width: 980px; margin: 0 auto; padding: var(--space-2) var(--space-6) 
 .item { padding: var(--space-2); transition: border-color var(--dur) var(--ease), background-color var(--dur) var(--ease); }
 .item.current { border-color: var(--edge); }
 .item.selected { border-color: var(--focus); }
-.item-head { padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4); border-radius: var(--radius-panel); cursor: pointer; transition: background-color var(--dur-fast) var(--ease); }
-.item-head:hover { background: var(--raised); }
+.item-head { padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4); border-radius: var(--radius-panel); }
 .item-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
 .facts { flex: 1; display: inline-flex; align-items: center; gap: var(--space-2); }
 .mark { padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--c); color: var(--on-fill); }

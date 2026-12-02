@@ -1,0 +1,182 @@
+{
+  "title": "Publish under my npm scope with clear CLI commands",
+  "goal": "Users install specflow from npm as @subhasishdasfreelance/specflow and run it with plain commands (help, init, update, version, ui, uninstall), and plan cards open only from their arrow, so the first public release is ready to publish.",
+  "items": [
+    {
+      "status": "verified human skipped",
+      "text": "When the project has no tickets folder, the plans UI tells users to run the full scoped commands, not the bare npx specflow",
+      "files": [
+        "planui/app.mjs"
+      ],
+      "changes": [
+        "planui/app.mjs noTickets: change the first code text from npx specflow to npx @subhasishdasfreelance/specflow init.",
+        "planui/app.mjs noTickets: change the second code text from npx specflow ui to npx @subhasishdasfreelance/specflow ui."
+      ],
+      "warnings": [
+        "planui has no DOM tests, so check by hand: run the UI in an empty folder and read the message."
+      ],
+      "out_of_scope": [
+        "The offline banner in banners keeps saying specflow ui, because it names the running command and is not a command to copy."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "In the plans UI, only the arrow button opens or closes a card; clicking the card text or counts does nothing, and the card head no longer highlights on hover",
+      "files": [
+        "planui/plan-view.mjs",
+        "planui/styles.css"
+      ],
+      "changes": [
+        "planui/plan-view.mjs card: remove the toggle helper and the onclick on the .item-head div.",
+        "planui/plan-view.mjs card: give the .toggle button onclick: () => actions.toggleOpen(key).",
+        "planui/styles.css .item-head: remove cursor: pointer and the transition.",
+        "planui/styles.css: remove the .item-head:hover rule that sets the raised background."
+      ],
+      "warnings": [
+        "The E and Shift+E keys, the expand all and collapse all buttons, the checkbox and the status menu must work as before; check them by hand in the browser."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "The package is named @subhasishdasfreelance/specflow and publishes as a public package",
+      "files": [
+        "package.json"
+      ],
+      "changes": [
+        "package.json name: change specflow to @subhasishdasfreelance/specflow.",
+        "package.json: add publishConfig with access set to public, so the first publish of a scoped package on a free account does not fail with E402."
+      ],
+      "warnings": [
+        "The repository.url field must keep matching github.com/subhasishdasfreelance/specflow exactly, or provenance fails during trusted publishing.",
+        "The command users type stays specflow, because the bin field does not change."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "Running specflow with no command, or with an unknown command, shows a help message that lists every command",
+      "files": [
+        "bin/specflow.js"
+      ],
+      "changes": [
+        "bin/specflow.js: add a HELP text that lists each command with one line on what it does: init, update, version, version <x.y.z>, ui and uninstall.",
+        "bin/specflow.js main: with no arguments, print HELP to stdout and exit with code 0.",
+        "bin/specflow.js main: with an unknown command, print HELP to stderr and exit with code 1, replacing the old Usage line.",
+        "bin/specflow.js top comment: update the Usage line to the new commands."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "specflow init adds specflow to the current repo, exactly as running with no command does today",
+      "files": [
+        "bin/specflow.js"
+      ],
+      "changes": [
+        "bin/specflow.js main: call install() when the only argument is init, instead of when there are no arguments."
+      ],
+      "warnings": [
+        "Nothing has been published yet, so moving install from no command to init breaks no existing users."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "specflow update re-installs specflow into the current repo from the latest published version",
+      "files": [
+        "bin/specflow.js"
+      ],
+      "changes": [
+        "bin/specflow.js: add installVersion(version), which runs npx --yes <package name>@<version> init with stdio inherited, reading the package name from this package's package.json, and passes on its exit code.",
+        "bin/specflow.js main: when the only argument is update, call installVersion(\"latest\"), so npx downloads the newest version instead of reusing an old cached copy.",
+        "bin/specflow.js installVersion: on Windows, spawn npx.cmd instead of npx."
+      ],
+      "warnings": [
+        "This always uses npx, even when the user started specflow with bunx; npx comes with Node, which specflow already needs.",
+        "The newer version's init lists every change and asks before writing, as init does today."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "specflow version prints the version of the specflow command being run",
+      "files": [
+        "bin/specflow.js"
+      ],
+      "changes": [
+        "bin/specflow.js main: when the only argument is version, print the version field of this package's package.json (read from PKG) to stdout and exit with code 0."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "specflow version 1.2.3 installs that exact version of specflow into the current repo, and rejects anything that is not a version number",
+      "files": [
+        "bin/specflow.js"
+      ],
+      "changes": [
+        "bin/specflow.js main: when the arguments are version and one more value, check the value against a semver pattern (1.2.3 or 1.2.3-beta.1), then call installVersion with it.",
+        "bin/specflow.js main: when the value is not a valid version, print an error and HELP to stderr and exit with code 1.",
+        "bin/specflow.js installVersion: when npx fails, for example because that version does not exist on npm, exit with npx's exit code so the user sees npm's error."
+      ],
+      "warnings": [
+        "Versions older than this release have no init command, but none of them are published, so every version a user can choose has it."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "specflow ui starts the plans UI and opens its link in the default browser",
+      "files": [
+        "bin/specflow.js",
+        "planui/server.mjs"
+      ],
+      "changes": [
+        "planui/server.mjs start: return a promise that resolves with the printed link once the server is listening, so the caller knows the link.",
+        "bin/specflow.js: add openBrowser(url), which runs open on macOS, cmd /c start \"\" <url> on Windows and xdg-open elsewhere, detached and with output ignored; if it fails, the printed link is still there.",
+        "bin/specflow.js main: after ui starts, call openBrowser with the link, only when stdout is a terminal, so tests and piped runs do not open a browser.",
+        "package.json scripts.planui: keep bun bin/specflow.js ui as it is."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "specflow uninstall removes specflow from the repo, and the old --uninstall flag is gone",
+      "files": [
+        "bin/specflow.js"
+      ],
+      "changes": [
+        "bin/specflow.js main: call uninstall() when the only argument is uninstall, and drop the --uninstall check, so --uninstall now shows the help with exit code 1."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "The README shows the full scoped package name and the new commands everywhere users copy a command",
+      "files": [
+        "README.md"
+      ],
+      "changes": [
+        "README.md setup steps: replace npx specflow and bunx specflow with npx @subhasishdasfreelance/specflow init and bunx @subhasishdasfreelance/specflow init, and the pin example with npx @subhasishdasfreelance/specflow@0.1.0 init.",
+        "README.md: add a short Commands list that matches HELP in bin/specflow.js.",
+        "README.md Plans UI section: use npx @subhasishdasfreelance/specflow ui and bunx @subhasishdasfreelance/specflow ui, say the browser opens by itself, say only the arrow opens a card, and update the PORT example.",
+        "README.md uninstall section: replace npx specflow --uninstall with npx @subhasishdasfreelance/specflow uninstall (and the bunx form).",
+        "README.md: update the convert hint, the release section (npx specflow keeps the latest) and the prerelease lines (npx specflow@alpha, npx specflow@beta) to the scoped name.",
+        "README.md: bun run planui in the 'Working on the UI itself' line stays as it is."
+      ],
+      "warnings": [
+        "Plain npx specflow would fetch a different, unscoped package that anyone could publish later, so no command in the README may use the bare name."
+      ]
+    },
+    {
+      "status": "verified human skipped",
+      "text": "The installer tests cover every command and pass against the packed package",
+      "files": [
+        "tests/workflow/test_specflow.py"
+      ],
+      "changes": [
+        "tests/workflow/test_specflow.py install: run the installer with init.",
+        "tests/workflow/test_specflow.py uninstall: run with uninstall instead of --uninstall.",
+        "tests/workflow/test_specflow.py: replace test_unknown_argument_shows_usage with a test that no command prints the help with exit code 0, and one that an unknown command, including --uninstall, prints the help to stderr with exit code 1.",
+        "tests/workflow/test_specflow.py: add a test that version prints the version from the packed package.json with exit code 0.",
+        "tests/workflow/test_specflow.py: add a test that version followed by a value that is not a version exits with code 1 and prints an error.",
+        "tests/workflow/test_specflow.py test_ui_starts_from_the_package: keep starting the server with ui; output is piped, so no browser opens."
+      ],
+      "out_of_scope": [
+        "update and version 1.2.3 download from npm, so tests check only their input checks, not a real install."
+      ]
+    }
+  ]
+}

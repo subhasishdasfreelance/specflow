@@ -251,8 +251,8 @@ function message(title, ...lines) {
 
 function noTickets() {
   return message("No tickets/ folder here",
-    el("p", {}, "Run ", el("code", {}, "npx specflow"), " in your project first, then start the UI there with ",
-      el("code", {}, "npx specflow ui"), "."));
+    el("p", {}, "Run ", el("code", {}, "npx @subhasishdasfreelance/specflow init"), " in your project first, then start the UI there with ",
+      el("code", {}, "npx @subhasishdasfreelance/specflow ui"), "."));
 }
 
 function noPlan() {

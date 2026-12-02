@@ -58,13 +58,10 @@ function card(state, actions, index) {
   const item = state.plan.items[index];
   const key = item.text;
   const open = state.open.has(key);
-  const toggle = (event) => {
-    if (!event.target.closest("input, .select-wrap")) actions.toggleOpen(key);
-  };
   const classes = ["card", "item", statusInfo(item.status).css, open && "open", state.flash.has(key) && "flash", state.current === index && "current", state.selected.has(key) && "selected",
     state.justOpened.has(key) && "opening", state.closing.has(key) && "closing"];
   return el("article", { class: classes.filter(Boolean).join(" "), "data-index": String(index) },
-    el("div", { class: "item-head", onclick: toggle },
+    el("div", { class: "item-head" },
       el("div", { class: "item-bar" },
         el("input", {
           type: "checkbox",
@@ -86,6 +83,7 @@ function card(state, actions, index) {
           "aria-expanded": String(open),
           "aria-label": open ? "Hide details" : "Show details",
           title: open ? "Hide details" : "Show details",
+          onclick: () => actions.toggleOpen(key),
         }, el("span", { class: "chevron" }))),
       el("p", { class: "item-text" }, item.text)),
     open && el("div", { class: "reveal" }, el("div", {}, details(item))));

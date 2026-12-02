@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Usage: specflow [ui | --uninstall]
-// "ui" starts the plans UI server for tickets/ in the current folder (planui/server.mjs).
-// Otherwise it adds the specflow workflow to the current folder, or removes it again:
+// Usage: specflow <init | update | version [x.y.z] | ui | uninstall>  (no command shows the help)
+// "ui" starts the plans UI server for tickets/ in the current folder (planui/server.mjs) and opens it.
+// "update" and "version x.y.z" run "init" from that version of the package through npx.
+// "init" adds the specflow workflow to the current folder, and "uninstall" removes it again:
 //   - copies .claude/, .github/workflows/specflow-plans.yml and README-specflow.md
 //   - adds this package's CLAUDE.md to the end of CLAUDE.md and two lines to .gitignore,
 //     each inside "specflow:start" / "specflow:end" markers (re-running replaces them)
@@ -10,9 +11,20 @@
 const fs = require("fs");
 const path = require("path");
 const readline = require("readline");
-const { spawnSync } = require("child_process");
+const { spawn, spawnSync } = require("child_process");
 
 const PKG = path.join(__dirname, "..");
+const PACKAGE = JSON.parse(fs.readFileSync(path.join(PKG, "package.json"), "utf8"));
+const VERSION_PATTERN = /^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/;
+const HELP = `Usage: npx ${PACKAGE.name} <command>   (or bunx)
+
+Commands:
+  init           Add specflow to the current repo (lists every change and asks first)
+  update         Re-install specflow into the current repo from the latest version
+  version        Show the version of this specflow command
+  version x.y.z  Install that version of specflow into the current repo
+  ui             Start the plans UI and open it in the browser
+  uninstall      Remove specflow from the current repo (lists what it removes and asks first)`;
 const README = "README-specflow.md";
 const MD_MARKERS = ["<!-- specflow:start -->", "<!-- specflow:end -->"];
 const GI_MARKERS = ["# specflow:start", "# specflow:end"];
@@ -171,11 +183,44 @@ async function uninstall() {
   console.log("Done. Restart Claude Code and check /hooks lists no workflow hooks.");
 }
 
+// Run "init" from the given version of this package (a version number or "latest") through npx.
+function installVersion(version) {
+  const onWindows = process.platform === "win32";
+  const result = spawnSync(onWindows ? "npx.cmd" : "npx", ["--yes", `${PACKAGE.name}@${version}`, "init"],
+    { stdio: "inherit", shell: onWindows });
+  process.exitCode = result.status ?? 1;
+}
+
+// Open the link in the default browser; if that fails, the printed link is still there.
+function openBrowser(url) {
+  const [command, args] = {
+    darwin: ["open", [url]],
+    win32: ["cmd", ["/c", "start", "", url]],
+  }[process.platform] || ["xdg-open", [url]];
+  const child = spawn(command, args, { detached: true, stdio: "ignore" });
+  child.on("error", () => {});
+  child.unref();
+}
+
+async function startUi() {
+  const ui = await import("../planui/server.mjs");
+  const link = await ui.start(process.cwd());
+  if (process.stdout.isTTY) openBrowser(link);
+}
+
 function main(args) {
-  if (args.length === 0) return install();
-  if (args.length === 1 && args[0] === "--uninstall") return uninstall();
-  if (args.length === 1 && args[0] === "ui") return import("../planui/server.mjs").then((ui) => ui.start(process.cwd()));
-  console.error("Usage: specflow [ui | --uninstall]");
+  const [command, value] = args;
+  if (args.length === 0) return console.log(HELP);
+  if (args.length === 1 && command === "init") return install();
+  if (args.length === 1 && command === "update") return installVersion("latest");
+  if (args.length === 1 && command === "version") return console.log(PACKAGE.version);
+  if (args.length === 2 && command === "version") {
+    if (VERSION_PATTERN.test(value)) return installVersion(value);
+    console.error(`"${value}" is not a version number, like 1.2.3 or 1.2.3-beta.1.\n`);
+  }
+  if (args.length === 1 && command === "ui") return startUi();
+  if (args.length === 1 && command === "uninstall") return uninstall();
+  console.error(HELP);
   process.exitCode = 1;
 }
 

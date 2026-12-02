@@ -178,6 +178,7 @@ export function createServer(root) {
 }
 
 // Start on PORT (or 4600), moving to the next port while it is busy, and print the link.
+// Resolves with the link once the server is listening.
 export function start(root) {
   const first = Number(process.env.PORT) || DEFAULT_PORT;
   const server = createServer(root);
@@ -187,12 +188,16 @@ export function start(root) {
     port += 1;
     server.listen(port, "127.0.0.1");
   });
-  server.on("listening", () => {
-    const branch = currentBranch(root);
-    const plan = branch && ticketPath(root, `${branch}.json`);
-    const query = plan && fs.existsSync(plan) ? `?plan=${branch}.json` : "";
-    console.log(`Plans UI: http://localhost:${port}/${query}`);
-    console.log("Press Ctrl+C to stop.");
+  return new Promise((resolve) => {
+    server.on("listening", () => {
+      const branch = currentBranch(root);
+      const plan = branch && ticketPath(root, `${branch}.json`);
+      const query = plan && fs.existsSync(plan) ? `?plan=${branch}.json` : "";
+      const link = `http://localhost:${port}/${query}`;
+      console.log(`Plans UI: ${link}`);
+      console.log("Press Ctrl+C to stop.");
+      resolve(link);
+    });
+    server.listen(port, "127.0.0.1");
   });
-  server.listen(port, "127.0.0.1");
 }

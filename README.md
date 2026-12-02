@@ -6,9 +6,17 @@ Claude **reads and advises** by default. It writes only when you type a command,
 
 ## Setup (once per project)
 1. Install Claude Code, Python 3 (`python3 --version` must work), git, and Node 18+ or Bun.
-2. In your project, run `npx specflow` or `bunx specflow`. It lists every change and asks first. Pin a version with `npx specflow@0.1.0`.
+2. In your project, run `npx @subhasishdasfreelance/specflow init` or `bunx @subhasishdasfreelance/specflow init`. It lists every change and asks first. Pin a version with `npx @subhasishdasfreelance/specflow@0.1.0 init`.
 3. Open (or restart) Claude Code and type `/hooks` to check the workflow hooks are listed.
-4. Optional: `npx specflow ui` (or `bunx specflow ui`) shows your plans in the browser. See [Plans UI](#plans-ui).
+4. Optional: `npx @subhasishdasfreelance/specflow ui` (or `bunx @subhasishdasfreelance/specflow ui`) shows your plans in the browser. See [Plans UI](#plans-ui).
+
+**Commands** (`npx @subhasishdasfreelance/specflow <command>`, or `bunx`; with no command it shows this list)
+- `init`: add specflow to the current repo. It lists every change and asks first.
+- `update`: re-install specflow into the current repo from the latest version.
+- `version`: show the version of the specflow command you ran.
+- `version 1.2.3`: install that version of specflow into the current repo.
+- `ui`: start the plans UI and open it in the browser.
+- `uninstall`: remove specflow from the current repo. It lists what it removes and asks first.
 
 | specflow adds | How |
 |---|---|
@@ -48,7 +56,7 @@ plus `verified human skipped` and `blocked`.
 - Only `/plan` writes plan text. Notes live inside the item they belong to: `questions`, `warnings` and `out_of_scope`.
 - A question makes its item `blocked`. `/build` skips `blocked` and `not started` items. Talk it through, then run `/plan` to fold the answers in; the item goes back to `not started`.
 - `/build` and `/verify` change only item statuses. When stuck or a check fails, they explain in chat and you run `/plan`.
-- A Markdown plan (a `tickets/*.md` file with a `Status:` line) fails the plan check and blocks `/plan` and `/build` until you convert it: `python3 .claude/scripts/convert_plans.py`, or `npx specflow`. Other `.md` files in `tickets/` are ignored.
+- A Markdown plan (a `tickets/*.md` file with a `Status:` line) fails the plan check and blocks `/plan` and `/build` until you convert it: `python3 .claude/scripts/convert_plans.py`, or `npx @subhasishdasfreelance/specflow init`. Other `.md` files in `tickets/` are ignored.
 
 **Other commands**
 - `/verify <PR link or branch> <requirement>`: reviews any PR or branch against a requirement you paste. Touches no plan.
@@ -59,9 +67,9 @@ plus `verified human skipped` and `blocked`.
 
 ## Plans UI
 Read your plans and set statuses in the browser instead of editing the JSON.
-- In your project, run `npx specflow ui` or `bunx specflow ui` and open the link it prints. It opens the current branch's plan; the sidebar lists the others, newest changed first, in their folder groups.
-- It uses port 4600, or the next free one. Choose another with `PORT=5000 npx specflow ui`.
-- The page updates by itself while Claude works. The header shows the plan's title (or its file name) with the goal under it. Open an item to see its changes, files and notes.
+- In your project, run `npx @subhasishdasfreelance/specflow ui` or `bunx @subhasishdasfreelance/specflow ui`. It opens your browser (and prints the link) on the current branch's plan; the sidebar lists the others, newest changed first, in their folder groups.
+- It uses port 4600, or the next free one. Choose another with `PORT=5000 npx @subhasishdasfreelance/specflow ui`.
+- The page updates by itself while Claude works. The header shows the plan's title (or its file name) with the goal under it. Open an item with its arrow button to see its changes, files and notes.
 - Click an item's status to open its menu of moves, or tick several items (shift-click for a range) and click a button such as **Move 3 → todo** in the bar at the bottom; the number is how many of the ticked items will move. The ticks clear after each move, and `Ctrl+Z` undoes it. If the move empties the filter you're on, the view follows the items to their new status.
 - The switch at the top right picks the **system**, **light** or **dark** theme; this browser remembers it. The **?** button (or the `?` key) opens the help, with **Keys**, **Statuses**, **README** and **Author** tabs.
 
@@ -110,7 +118,7 @@ Working on the UI itself: `bun run planui` in this repo, tests with `node --test
 Claude can't edit `.claude/`, `CLAUDE.md` or `.git/`. To let it, put `{ "disableAllHooks": true }` in `.claude/settings.local.json`. Delete that file and restart Claude Code when done.
 
 ## Uninstall
-Close Claude Code, then run `npx specflow --uninstall` (or `bunx specflow --uninstall`) in your project. It lists what it removes and asks first. It removes only what specflow added; a file or folder that still holds your own content is kept.
+Close Claude Code, then run `npx @subhasishdasfreelance/specflow uninstall` (or `bunx @subhasishdasfreelance/specflow uninstall`) in your project. It lists what it removes and asks first. It removes only what specflow added; a file or folder that still holds your own content is kept.
 - If `.claude/settings.json` was yours before, restore it: `git checkout -- .claude/settings.json`.
 - `docs/PRD.md` is Markdown and `tickets/` holds JSON plans. Keep or delete them.
 - Reopen Claude Code and check `/hooks` lists no workflow hooks.
@@ -126,7 +134,7 @@ Be on `main` with nothing uncommitted (untracked files count too). The message i
 bun run release:<patch|minor|major|alpha|beta> "what changed"
 npm run release:<patch|minor|major|alpha|beta> -- "what changed"
 ```
-The script bumps the version in `package.json`, commits with your message, creates the annotated tag `v<version>` with the same message, and pushes both to `origin main`. Then `publish.yml` puts it on npm: `-alpha.` versions under the npm tag `alpha`, `-beta.` under `beta`, all others under `latest`, so `npx specflow` keeps getting the latest stable version.
+The script bumps the version in `package.json`, commits with your message, creates the annotated tag `v<version>` with the same message, and pushes both to `origin main`. Then `publish.yml` puts it on npm: `-alpha.` versions under the npm tag `alpha`, `-beta.` under `beta`, all others under `latest`, so `npx @subhasishdasfreelance/specflow` keeps getting the latest stable version.
 
 **How versions move**
 - `alpha` or `beta` on a stable version starts at the next minor, with `.0`: `0.1.0` → `0.2.0-alpha.0`, `1.1.4` → `1.2.0-beta.0`.
@@ -146,6 +154,6 @@ The script bumps the version in `package.json`, commits with your message, creat
 
 - The script can't make a prerelease of the next major (`1.0.0-beta.0`) or of a patch (`1.2.3-beta.1`), and can't jump to a chosen version.
 - Versions are semver, so a beta is written `1.2.0-beta.1`, not `1.2.0.beta.1`.
-- Try a prerelease with `npx specflow@alpha` or `npx specflow@beta`.
+- Try a prerelease with `npx @subhasishdasfreelance/specflow@alpha init` or `npx @subhasishdasfreelance/specflow@beta init`.
 
 This repo also holds `bin/specflow.js` (the installer), `package.json`, `.github/workflows/test.yml` and `publish.yml`, and `tests/workflow/`. These aren't installed. Its `CLAUDE.md` is the block added to your `CLAUDE.md`.

@@ -42,12 +42,12 @@ class SpecflowTest(unittest.TestCase):
                               input=answer + "\n", capture_output=True, encoding="utf-8")
 
     def install(self, answer="y"):
-        result = self.run_specflow(answer=answer)
+        result = self.run_specflow("init", answer=answer)
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout
 
     def uninstall(self):
-        result = self.run_specflow("--uninstall")
+        result = self.run_specflow("uninstall")
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def write(self, name, text):
@@ -112,7 +112,7 @@ class SpecflowTest(unittest.TestCase):
         env = {"PATH": str(empty)}
         if "SYSTEMROOT" in os.environ:
             env["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
-        result = self.run_specflow(env=env)
+        result = self.run_specflow("init", env=env)
         self.assertEqual(result.returncode, 1)
         self.assertIn("python3", result.stderr)
         self.assertEqual(self.snapshot(), before)
@@ -160,10 +160,33 @@ class SpecflowTest(unittest.TestCase):
         self.uninstall()
         self.assertEqual(self.snapshot(), before)
 
-    def test_unknown_argument_shows_usage(self):
-        result = self.run_specflow("main")
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("Usage: specflow [ui | --uninstall]", result.stderr)
+    def test_no_command_shows_help(self):
+        result = self.run_specflow()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Usage: npx @subhasishdasfreelance/specflow <command>", result.stdout)
+        for command in ["init", "update", "version", "ui", "uninstall"]:
+            self.assertRegex(result.stdout, rf"\n  {command} ")
+        self.assertEqual(self.snapshot(), {})
+
+    def test_unknown_command_shows_help(self):
+        for args in [["main"], ["--uninstall"], ["init", "now"]]:
+            result = self.run_specflow(*args)
+            self.assertEqual(result.returncode, 1, args)
+            self.assertIn("Usage: npx @subhasishdasfreelance/specflow <command>", result.stderr)
+            self.assertEqual(self.snapshot(), {})
+
+    def test_version_shows_the_package_version(self):
+        version = json.loads((self.packed / "package" / "package.json").read_text(encoding="utf-8"))["version"]
+        result = self.run_specflow("version")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, f"{version}\n")
+
+    def test_version_rejects_what_is_not_a_version(self):
+        for value in ["abc", "1.2", "1.2.3; rm -rf /", "latest"]:
+            result = self.run_specflow("version", value)
+            self.assertEqual(result.returncode, 1, value)
+            self.assertIn(f'"{value}" is not a version number', result.stderr)
+            self.assertEqual(self.snapshot(), {})
 
     def test_ui_starts_from_the_package(self):
         self.assertTrue((self.packed / "package" / "planui" / "server.mjs").is_file())
